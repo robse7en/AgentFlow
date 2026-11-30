@@ -8,6 +8,18 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
+## Unreleased
+
+- The Architect's implementation plan names at least one other approach it considered and why it
+  rejected it, so the human approving the plan sees the trade-off.
+- The Implementer is asked to write a failing test before fixing a bug, when a focused test is
+  practical, and to say in `tests.notes` whether it saw the test fail first.
+- When a blocking finding comes back after a fix, the fix round names it and asks the Implementer
+  to write down and test the assumption the earlier fix made before changing code again.
+- The Code Reviewer checks each test against two edits: would it fail if the behaviour broke, and
+  would it still pass if only the internals changed. A test that would still pass with the
+  behaviour broken can block.
+
 ## 1.2.4 - 2026-11-26
 
 Source: the version commit tagged `v1.2.4` on `main`.

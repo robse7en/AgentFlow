@@ -201,6 +201,19 @@ fn test_fix_round_prompt_requires_finding_responses_only_in_fix_rounds() {
     assert!(text.contains("\"occurrence\": 2"));
     assert!(!prompts::implementer(&make_ctx(), None, None).contains("findingResponses"));
 }
+
+#[test]
+fn test_fix_round_asks_for_the_failed_premise_only_on_blocking_findings_that_came_back() {
+    // A blocker that survived a fix points at a wrong assumption; asking that of first-time or optional findings
+    // would only add noise to every fix round.
+    let repeated = json!({"id":"CODE-001","blocking":true,"occurrence":2});
+    let first_time = json!({"id":"CODE-002","blocking":true,"occurrence":1});
+    let optional = json!({"id":"CODE-003","blocking":false,"occurrence":2});
+    let text = prompts::implementer(&make_ctx(), Some(&[repeated, first_time.clone(), optional.clone()]), Some("aaaa"));
+    assert!(text.contains("came back after an earlier fix: CODE-001."));
+    let quiet = prompts::implementer(&make_ctx(), Some(&[first_time, optional]), Some("aaaa"));
+    assert!(!quiet.contains("came back after an earlier fix"));
+}
 #[test]
 fn test_final_architect_is_told_to_recheck_withdrawn_findings() {
     assert!(

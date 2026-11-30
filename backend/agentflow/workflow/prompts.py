@@ -371,7 +371,7 @@ Write these Markdown files (create the directory if needed):
 - `{(req / 'requirements.md').as_posix()}` — the requirements as you understand them
 - `{(req / 'acceptance-criteria.md').as_posix()}` — testable acceptance criteria
 - `{(req / 'assumptions.md').as_posix()}` — assumptions you are making (and answers received)
-- `{(req / 'implementation-plan.md').as_posix()}` — proposed implementation approach: files/components to change, ordering, tests to add, things to avoid
+- `{(req / 'implementation-plan.md').as_posix()}` — proposed implementation approach: files/components to change, ordering, tests to add, things to avoid, and at least one other approach you considered with why you rejected it
 - `{(req / 'risks.md').as_posix()}` — technical risks and known unknowns
 
 Then submit this JSON shape to flowctl (see below):
@@ -456,6 +456,20 @@ def lean_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
             for f in findings]
 
 
+def _premise_block(findings: list[dict[str, Any]]) -> str:
+    """When a fix did not hold, the assumption behind it is the likelier fault than the fix itself."""
+    repeated = [f["id"] for f in findings if f.get("blocking") and (f.get("occurrence") or 1) >= 2]
+    if not repeated:
+        return ""
+    return f"""These blocking findings came back after an earlier fix: {', '.join(repeated)}. Before you change code for
+them, write down in one sentence what the earlier fix assumed (for example, "this value is always set before the
+handler runs") and test that assumption against the code or with a quick run. If it is false, fix what makes it
+false rather than patching the place the finding points at again. Put the assumption and what you found in the
+finding's `rationale`.
+
+"""
+
+
 def implementer(ctx: PromptContext, *, findings: list[dict[str, Any]] | None, requirements: dict[str, str], previous_sha: str | None) -> str:
     req = ctx.task_dir / "requirements"
     mode = "fix review findings" if findings else "implement the approved plan"
@@ -473,7 +487,7 @@ a test that asserts a default value instead of exercising the behaviour) will be
 `occurrence` 2 or more has already been re-raised; if a blocking finding comes back a third time, the loop stops
 for a human decision.
 
-If you believe a blocking finding is wrong or out of scope, do not work around it: dispute it in
+{_premise_block(findings)}If you believe a blocking finding is wrong or out of scope, do not work around it: dispute it in
 `findingResponses` with a concrete rationale. The reviewer must rule on every dispute, and if it upholds the
 finding, a human decides. Do not argue in the terminal.
 
@@ -523,6 +537,9 @@ Your job in this run: **{mode}**.
 - Make code changes only inside the worktree above. Reading this briefing and the approved documents listed above is expected even though they live outside it. Commit your work on branch `{ctx.branch_name}` (AgentFlow will also create a checkpoint commit of any uncommitted changes when you complete).
 - Follow the existing code conventions of the repository.
 - Add or update tests where the plan or acceptance criteria call for them and run the relevant test suite.
+- When you fix a bug and a focused test is practical, write the test first and run it to see it fail for the
+  reason the bug gives, then fix the code and see it pass. Say in `tests.notes` whether you saw it fail first;
+  if no test was practical, say what you checked instead.
 - Do not modify unrelated code. Do not create pull requests.
 - If a requirement turns out to be impossible or contradictory, ask via `flowctl question` rather than guessing.
 
@@ -875,12 +892,15 @@ def code_review(ctx: PromptContext, *, sha: str, implementation_summary: str, re
 - requirements compliance (every acceptance criterion addressed?)
 - regression risk for existing behaviour
 - error handling
-- tests: present, meaningful, actually exercising the change
+- tests: present and exercising the change. Check each new or changed test against two edits. If the behaviour
+  broke (a wrong value, a skipped or doubled effect), would the test fail? If only the internals changed and every
+  observable result stayed the same, would it still pass? A test that would still pass with the behaviour broken
+  does not test the change. A test that would fail on the internal change is tied to the implementation.
 - edge cases
 - non-blocking only: maintainability, architecture fit, unnecessary complexity, repository conventions"""
     blocking_rules = """- a correctness bug with realistic impact (wrong result, crash, data loss, regression of existing behaviour)
 - an acceptance criterion that is not met
-- missing or broken tests for the changed behaviour"""
+- missing or broken tests for the changed behaviour, including a test that would still pass with that behaviour broken"""
     return _reviewer_common(ctx, kind="Code Review", sha=sha, id_prefix="CODE", checklist=checklist, blocking_rules=blocking_rules,
                             implementation_summary=implementation_summary, requirements=requirements,
                             previous_findings=previous_findings, verification=verification)

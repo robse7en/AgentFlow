@@ -221,6 +221,19 @@ def test_fix_round_directs_targeted_reading_without_weakening_findings():
     assert "blocking ones are mandatory" in text
 
 
+def test_fix_round_asks_for_the_failed_premise_only_on_blocking_findings_that_came_back():
+    # A blocker that survived a fix points at a wrong assumption; asking that of first-time or optional findings
+    # would only add noise to every fix round.
+    repeated = {"id": "CODE-001", "blocking": True, "occurrence": 2}
+    first_time = {"id": "CODE-002", "blocking": True, "occurrence": 1}
+    optional = {"id": "CODE-003", "blocking": False, "occurrence": 2}
+    text = prompts.implementer(make_ctx(), findings=[repeated, first_time, optional], requirements={},
+                               previous_sha="a" * 40)
+    assert "came back after an earlier fix: CODE-001." in text
+    quiet = prompts.implementer(make_ctx(), findings=[first_time, optional], requirements={}, previous_sha="a" * 40)
+    assert "came back after an earlier fix" not in quiet
+
+
 def test_implementer_fix_block_projects_findings_to_lean_keys():
     ctx = make_ctx()
     findings = [

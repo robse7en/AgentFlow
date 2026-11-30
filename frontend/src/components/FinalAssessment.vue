@@ -19,6 +19,16 @@ const verified = computed(() => {
   if (value == null) return '—'
   return value ? 'yes' : 'NO'
 })
+// The Architect's own output, kept as it sent it: show it only when it has the expected shape.
+const safetyFact = computed(() => {
+  const value = props.task.assessment?.safetyFact
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  if (!value || typeof value !== 'object' || !text(value.claim)) return null
+  return { claim: text(value.claim), level: text(value.evidenceLevel), proof: text(value.proof) }
+})
+// Unchecked is amber and a passing run is green; a citation or a trace stays neutral.
+const levelTone = (level: string) =>
+  level === 'stated' ? 'WAITING_FOR_USER' : level === 'ran' || level === 'reproduced' ? 'COMPLETED' : ''
 const riskClass = computed(() => {
   const risk = props.task.assessment?.overallRisk
   return risk === 'LOW' ? 'ok' : risk === 'HIGH' ? 'error' : 'warn'
@@ -60,6 +70,14 @@ const riskClass = computed(() => {
       <div class="alert" :class="riskClass"><b>Recommendation:</b> {{ task.assessment.humanReviewRecommendation }}</div>
       <dl class="kv small">
         <dt>Summary</dt><dd>{{ task.assessment.taskSummary }}</dd>
+        <template v-if="safetyFact">
+          <dt>Safe because</dt>
+          <dd>
+            {{ safetyFact.claim }}
+            <span v-if="safetyFact.level" class="badge" :class="levelTone(safetyFact.level)">{{ safetyFact.level }}</span>
+            <div v-if="safetyFact.proof" class="muted" style="white-space: pre-wrap">{{ safetyFact.proof }}</div>
+          </dd>
+        </template>
         <dt>Regression risk</dt><dd>{{ task.assessment.regressionRisk ?? '—' }}</dd>
         <dt>Security risk</dt><dd>{{ task.assessment.securityRisk ?? '—' }}</dd>
         <dt>Requirements verified</dt><dd>{{ verified }}</dd>

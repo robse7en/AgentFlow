@@ -106,6 +106,7 @@ impl Engine {
                 created_at: DbTime::now(),
                 resolved_at: None,
                 end_line,
+                evidence: text("evidence").map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
             };
             new_rows.push(row);
             finding.insert("id".into(), json!(id));

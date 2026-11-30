@@ -79,6 +79,10 @@ watch(() => f.value.id, () => {
         <div v-if="f.description" class="finding-text finding-lead">{{ f.description }}</div>
       </template>
 
+      <section v-if="f.evidence" class="finding-block">
+        <h4>How the reviewer showed it</h4>
+        <div class="finding-text">{{ f.evidence }}</div>
+      </section>
       <section v-if="f.recommendation" class="finding-block">
         <h4>Recommendation</h4>
         <div class="finding-text">{{ f.recommendation }}</div>

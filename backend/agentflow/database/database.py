@@ -44,6 +44,14 @@ class Database:
         self._upgrade_tasks_archived()
         self._upgrade_tasks_project()
         self._upgrade_review_findings_end_line()
+        self._upgrade_review_findings_evidence()
+
+    def _upgrade_review_findings_evidence(self) -> None:
+        """Add the reviewer's evidence for a finding to existing local databases."""
+        with self.engine.begin() as connection:
+            columns = {column["name"] for column in inspect(connection).get_columns("review_findings")}
+            if "evidence" not in columns:
+                connection.exec_driver_sql("ALTER TABLE review_findings ADD COLUMN evidence TEXT")
 
     def _upgrade_review_findings_end_line(self) -> None:
         """Add the last line of a multi-line finding to existing local databases."""

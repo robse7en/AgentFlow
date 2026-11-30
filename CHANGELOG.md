@@ -19,6 +19,12 @@ shown below. Tags must be pushed separately to share them with other checkouts.
 - The Code Reviewer checks each test against two edits: would it fail if the behaviour broke, and
   would it still pass if only the internals changed. A test that would still pass with the
   behaviour broken can block.
+- Reviewers back each blocking finding with `evidence`: the command they ran and what it printed,
+  or the code path they traced. It is stored with the finding (`review_findings.evidence`,
+  `flowctl finding --evidence`), shown in the finding's detail, and passed to the Implementer,
+  who is asked to repeat the check after the fix. Evidence is asked for, not required.
+- The final Architect names the one fact the change is safe because of, how far it checked that
+  fact (stated, cited, traced, ran or reproduced) and the proof. The Final tab shows it.
 
 ## 1.2.4 - 2026-11-26
 

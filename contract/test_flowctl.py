@@ -265,7 +265,8 @@ def test_findings_recorded_incrementally_are_used_by_a_bare_completion(flowctl, 
     env = code.env()
     result = flowctl("finding", "--id", "CODE-001", "--severity", "high", "--blocking", "--title", "Null check missing",
                      "--file", "src/app.txt", "--line", "1", "--end-line", "2", "--description", "Crashes on empty input.",
-                     "--recommendation", "Guard it.", env=env)
+                     "--recommendation", "Guard it.",
+                     "--evidence", "  Ran `app ''`: TypeError at src/app.txt:1. Expected an empty list.\n", env=env)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == ("Finding recorded (1 pending for this run). Include them all in your final "
                                      "result or complete without findings to use these.")
@@ -281,6 +282,9 @@ def test_findings_recorded_incrementally_are_used_by_a_bare_completion(flowctl, 
     [blocking] = [f for f in findings if f["blocking"]]
     assert (blocking["file"], blocking["line"], blocking["endLine"], blocking["description"], blocking["recommendation"]) == (
         "src/app.txt", 1, 2, "Crashes on empty input.", "Guard it.")
+    # The human and the implementer see what the reviewer ran, without the whitespace around it.
+    assert blocking["evidence"] == "Ran `app ''`: TypeError at src/app.txt:1. Expected an empty list."
+    assert [f["evidence"] for f in findings if not f["blocking"]] == [None]
 
 
 def test_finding_code_shows_the_reviewed_file_and_the_task_change(flowctl, reviewers, human, repo):

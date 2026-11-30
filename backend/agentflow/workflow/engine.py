@@ -2672,6 +2672,7 @@ class WorkflowEngine:
                 end_line=finding.end_line if finding.line is not None and (finding.end_line or 0) > finding.line else None,
                 title=finding.title or (finding.description or "")[:80] or fid, description=finding.description,
                 recommendation=finding.recommendation, status="open", prior_finding_id=prior_finding_id, occurrence=occurrence,
+                evidence=(finding.evidence or "").strip() or None,
             )
             session.add(row)
             stored.append({**finding.model_dump(by_alias=True, exclude_none=True), "id": fid, "type": finding_type,
@@ -3441,7 +3442,7 @@ class WorkflowEngine:
             "severity": f.severity, "blocking": f.blocking, "file": f.file, "line": f.line, "endLine": f.end_line,
             "title": f.title, "description": f.description, "recommendation": f.recommendation, "status": f.status,
             "occurrence": f.occurrence, "resolution": f.resolution, "response": f.response, "responseNote": f.response_note,
-            "createdAt": _iso(f.created_at), "resolvedAt": _iso(f.resolved_at),
+            "evidence": f.evidence, "createdAt": _iso(f.created_at), "resolvedAt": _iso(f.resolved_at),
         }
 
     @staticmethod

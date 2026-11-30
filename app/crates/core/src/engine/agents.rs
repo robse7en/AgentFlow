@@ -179,7 +179,8 @@ pub fn finding_dump(value: &Value) -> Result<Map<String, Value>, String> {
     put("description", text(&["description"])?.map(Value::from));
     put("recommendation", text(&["recommendation"])?.map(Value::from));
     put("priorId", text(&["priorId", "prior_id"])?.map(Value::from));
-    const DECLARED: [&str; 13] = [
+    put("evidence", text(&["evidence"])?.map(Value::from));
+    const DECLARED: [&str; 14] = [
         "id",
         "type",
         "severity",
@@ -193,6 +194,7 @@ pub fn finding_dump(value: &Value) -> Result<Map<String, Value>, String> {
         "recommendation",
         "priorId",
         "prior_id",
+        "evidence",
     ];
     for (key, value) in data {
         if !DECLARED.contains(&key.as_str()) && !value.is_null() {
@@ -1379,5 +1381,8 @@ mod tests {
         let ranged = finding_dump(&json!({"title": "t", "line": 3, "end_line": "5"})).unwrap();
         assert_eq!(Value::Object(ranged), json!({"severity": "medium", "line": 3, "endLine": 5, "title": "t"}));
         assert_eq!(finding_dump(&json!({"endLine": "x"})).unwrap_err(), "finding.endLine: must be an integer");
+        let shown = finding_dump(&json!({"title": "t", "evidence": "Ran it: KeyError"})).unwrap();
+        assert_eq!(Value::Object(shown), json!({"severity": "medium", "title": "t", "evidence": "Ran it: KeyError"}));
+        assert_eq!(finding_dump(&json!({"evidence": 3})).unwrap_err(), "finding.evidence: must be a string");
     }
 }

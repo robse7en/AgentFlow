@@ -145,6 +145,9 @@ enum Command {
         /// Id of your previous-round blocking finding this re-raises
         #[arg(long)]
         prior_id: Option<String>,
+        /// What you ran and what it printed, or the code path you traced, that shows the problem
+        #[arg(long)]
+        evidence: Option<String>,
     },
     /// Report that the agent cannot complete its task
     Fail {
@@ -522,6 +525,7 @@ struct Finding {
     description: Option<String>,
     recommendation: Option<String>,
     prior_id: Option<String>,
+    evidence: Option<String>,
 }
 
 fn finding(target: Target, f: Finding) -> Result<()> {
@@ -537,6 +541,7 @@ fn finding(target: Target, f: Finding) -> Result<()> {
         ("description", f.description.map(Value::from)),
         ("recommendation", f.recommendation.map(Value::from)),
         ("priorId", f.prior_id.map(Value::from)),
+        ("evidence", f.evidence.map(Value::from)),
     ];
     let finding: Map<String, Value> = fields.into_iter().filter_map(|(k, v)| Some((k.to_owned(), v?))).collect();
     let response = target.post("finding", object([("finding", Value::Object(finding))]), || {})?;
@@ -590,6 +595,7 @@ fn main() -> ExitCode {
             description,
             recommendation,
             prior_id,
+            evidence,
         } => {
             let blocking = if blocking {
                 Some(true)
@@ -600,7 +606,19 @@ fn main() -> ExitCode {
             };
             finding(
                 Target::from(common),
-                Finding { id, severity, blocking, file, line, end_line, title, description, recommendation, prior_id },
+                Finding {
+                    id,
+                    severity,
+                    blocking,
+                    file,
+                    line,
+                    end_line,
+                    title,
+                    description,
+                    recommendation,
+                    prior_id,
+                    evidence,
+                },
             )
         }
         Command::Fail { common, message } => fail_run(Target::from(common), message),

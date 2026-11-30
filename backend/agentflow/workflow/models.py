@@ -33,6 +33,7 @@ class Finding(Contract):
     description: str | None = None
     recommendation: str | None = None
     prior_id: str | None = Field(None, alias="priorId")  # a re-raised finding from the reviewer's previous round
+    evidence: str | None = None  # what the reviewer ran or traced to show the problem is real
 
     @field_validator("severity", mode="before")
     @classmethod

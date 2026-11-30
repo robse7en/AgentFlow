@@ -194,6 +194,7 @@ pub const TABLES: &[(&str, &[&str])] = &[
 	created_at DATETIME NOT NULL,
 	resolved_at DATETIME,
 	end_line INTEGER,
+	evidence TEXT,
 	PRIMARY KEY (id),
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 )"#,

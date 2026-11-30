@@ -257,6 +257,7 @@ async fn finished() -> Harness {
                     created_at: DbTime::now(),
                     resolved_at: None,
                     end_line: None,
+                    evidence: None,
                 },
             )?;
             table::insert(

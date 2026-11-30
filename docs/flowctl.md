@@ -10,7 +10,7 @@ flowctl question --file - <<'EOF'                # a decision tree (see "Agent q
 EOF
 flowctl running                                  # optional: AgentFlow resumes the agent after the last answer
 flowctl complete --file result.json              # structured completion (see prompt for the schema)
-flowctl finding --id CODE-001 --severity high --title "..." --file src/x.cs --line 12 --end-line 14   # incremental findings
+flowctl finding --id CODE-001 --severity high --title "..." --file src/x.cs --line 12 --end-line 14 --evidence "..."   # incremental findings
 flowctl finding --prior-id CODE-001 --blocking --title "..."    # re-raise a previous-round blocker
 flowctl fail --message "Blocked because ..."
 ```

@@ -241,6 +241,7 @@ class ReviewFinding(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Declared last so a fresh table matches one upgraded with ALTER TABLE.
     end_line: Mapped[int | None] = mapped_column(Integer, nullable=True)  # last line of a multi-line finding
+    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)  # what the reviewer ran or traced
 
     task: Mapped[Task] = relationship(back_populates="findings")
 

@@ -167,6 +167,8 @@ export interface Finding {
   resolution: string | null
   response: 'fixed' | 'disputed' | 'deferred' | null
   responseNote: string | null
+  /** What the reviewer ran (and what it printed) or traced to show the problem when raising it. */
+  evidence: string | null
   createdAt: string
   resolvedAt: string | null
 }

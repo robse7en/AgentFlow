@@ -723,7 +723,7 @@ pub fn finding_dict(f: &ReviewFindingRow) -> Value {
         "severity": f.severity, "blocking": f.blocking, "file": f.file, "line": f.line, "endLine": f.end_line,
         "title": f.title, "description": f.description, "recommendation": f.recommendation, "status": f.status,
         "occurrence": f.occurrence, "resolution": f.resolution, "response": f.response, "responseNote": f.response_note,
-        "createdAt": iso(Some(&f.created_at)), "resolvedAt": iso(f.resolved_at.as_ref()),
+        "evidence": f.evidence, "createdAt": iso(Some(&f.created_at)), "resolvedAt": iso(f.resolved_at.as_ref()),
     })
 }
 
@@ -849,6 +849,7 @@ mod tests {
             created_at: DbTime::now(),
             resolved_at: None,
             end_line: None,
+            evidence: None,
         }
     }
 

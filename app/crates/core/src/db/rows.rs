@@ -245,6 +245,8 @@ row! {
         resolved_at: Option<DbTime>,
         /// The last line of a multi-line finding.
         end_line: Option<i64>,
+        /// What the reviewer ran or traced to show the problem is real.
+        evidence: Option<String>,
     }
 }
 

@@ -131,6 +131,7 @@
       "dbId": "number",
       "description": "str",
       "endLine": "null",
+      "evidence": "null",
       "file": "str",
       "id": "str",
       "iteration": "number",

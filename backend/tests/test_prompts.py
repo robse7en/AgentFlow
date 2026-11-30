@@ -234,6 +234,33 @@ def test_fix_round_asks_for_the_failed_premise_only_on_blocking_findings_that_ca
     assert "came back after an earlier fix" not in quiet
 
 
+def test_reviews_ask_for_evidence_on_blocking_findings_kept_out_of_the_worktree():
+    # A blocking finding the reviewer could not show is the one most likely to be wrong; a repro script written in
+    # the worktree would be swept into the checkpoint commit.
+    ctx = make_ctx(run_dir=Path("D:/agentflow/tasks/DE-1/runs/code-review/01"))
+    for text in (prompts.code_review(ctx, sha="a" * 40, implementation_summary="", requirements={}),
+                 prompts.security_review(ctx, sha="a" * 40, implementation_summary="", requirements={})):
+        assert "back every blocking finding with what shows the problem is real" in text
+        assert "keep any script you write in `D:/agentflow/tasks/DE-1/runs/code-review/01`, never in the worktree" in text
+        assert '"evidence": "Ran `dotnet test' in text
+
+
+def test_fix_round_passes_the_reviewer_evidence_only_where_there_is_some():
+    shown = {"id": "CODE-001", "blocking": True, "evidence": "Ran `pytest -k empty`: KeyError"}
+    bare = {"id": "CODE-002", "blocking": True, "evidence": None}
+    assert prompts.lean_findings([shown, bare]) == [shown, {"id": "CODE-002", "blocking": True}]
+    text = prompts.implementer(make_ctx(), findings=[shown], requirements={}, previous_sha="a" * 40)
+    assert "rerun its\ncommand or retrace its path" in text
+
+
+def test_final_architect_names_the_safety_fact_and_how_far_it_was_checked():
+    text = prompts.final_architect(make_ctx(), final_sha="c" * 40, history={"iterations": 1})
+    assert "`safetyFact.claim`" in text
+    for level in ("`stated`", "`cited`", "`traced`", "`ran`", "`reproduced`"):
+        assert level in text
+    assert '"safetyFact": {' in text
+
+
 def test_implementer_fix_block_projects_findings_to_lean_keys():
     ctx = make_ctx()
     findings = [

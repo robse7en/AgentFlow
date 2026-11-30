@@ -228,7 +228,7 @@ def cmd_finding(args: argparse.Namespace) -> None:
     finding = {
         "id": args.id, "severity": args.severity, "blocking": args.blocking, "file": args.file, "line": args.line,
         "endLine": args.end_line, "title": args.title, "description": args.description,
-        "recommendation": args.recommendation, "priorId": args.prior_id,
+        "recommendation": args.recommendation, "priorId": args.prior_id, "evidence": args.evidence,
     }
     finding = {k: v for k, v in finding.items() if v is not None}
     response = _post(args, "finding", {"finding": finding})
@@ -302,6 +302,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--description")
     p.add_argument("--recommendation")
     p.add_argument("--prior-id", help="Id of your previous-round blocking finding this re-raises")
+    p.add_argument("--evidence", help="What you ran and what it printed, or the code path you traced, that shows the problem")
     p.set_defaults(func=cmd_finding)
 
     p = sub.add_parser("fail", help="Report that the agent cannot complete its task")

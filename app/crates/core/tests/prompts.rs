@@ -464,6 +464,46 @@ fn test_reviews_restrict_blocking_and_keep_findings_short() {
 }
 
 #[test]
+fn test_reviews_ask_for_evidence_on_blocking_findings_kept_out_of_the_worktree() {
+    // A blocking finding the reviewer could not show is the one most likely to be wrong; a repro script written in
+    // the worktree would be swept into the checkpoint commit.
+    let mut ctx = make_ctx();
+    ctx.run_dir = "D:/agentflow/tasks/DE-1/runs/code-review/01".into();
+    let sha = "a".repeat(40);
+    for text in
+        [prompts::code_review(&ctx, &review(&sha, "", None)), prompts::security_review(&ctx, &review(&sha, "", None))]
+    {
+        assert!(text.contains("back every blocking finding with what shows the problem is real"));
+        assert!(text.contains(
+            "keep any script you write in `D:/agentflow/tasks/DE-1/runs/code-review/01`, never in the worktree"
+        ));
+        assert!(text.contains("\"evidence\": \"Ran `dotnet test"));
+    }
+}
+
+#[test]
+fn test_fix_round_passes_the_reviewer_evidence_only_where_there_is_some() {
+    let shown = json!({"id": "CODE-001", "blocking": true, "evidence": "Ran `pytest -k empty`: KeyError"});
+    let bare = json!({"id": "CODE-002", "blocking": true, "evidence": null});
+    assert_eq!(
+        prompts::lean_findings(&[shown.clone(), bare]),
+        vec![shown.clone(), json!({"id": "CODE-002", "blocking": true})]
+    );
+    let text = prompts::implementer(&make_ctx(), Some(&[shown]), Some("aaaa"));
+    assert!(text.contains("rerun its\ncommand or retrace its path"));
+}
+
+#[test]
+fn test_final_architect_names_the_safety_fact_and_how_far_it_was_checked() {
+    let text = prompts::final_architect(&make_ctx(), &"c".repeat(40), &history());
+    assert!(text.contains("`safetyFact.claim`"));
+    for level in ["`stated`", "`cited`", "`traced`", "`ran`", "`reproduced`"] {
+        assert!(text.contains(level), "{level}");
+    }
+    assert!(text.contains("\"safetyFact\": {"));
+}
+
+#[test]
 fn test_fix_round_makes_non_blocking_findings_optional() {
     let findings = [json!({"title": "Rename var", "blocking": false})];
     let text = prompts::implementer(&make_ctx(), Some(&findings), Some(&"a".repeat(40)));

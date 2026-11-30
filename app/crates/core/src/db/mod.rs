@@ -78,6 +78,7 @@ impl Database {
         self.session(upgrade_tasks_archived)?;
         self.session(upgrade_tasks_project)?;
         self.session(upgrade_review_findings_end_line)?;
+        self.session(upgrade_review_findings_evidence)?;
         Ok(())
     }
 
@@ -210,6 +211,11 @@ fn upgrade_tasks_project(tx: &Transaction) -> Result<()> {
 
 fn upgrade_review_findings_end_line(tx: &Transaction) -> Result<()> {
     add_missing(tx, "review_findings", &[("end_line", "INTEGER")])?;
+    Ok(())
+}
+
+fn upgrade_review_findings_evidence(tx: &Transaction) -> Result<()> {
+    add_missing(tx, "review_findings", &[("evidence", "TEXT")])?;
     Ok(())
 }
 

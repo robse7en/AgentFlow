@@ -103,11 +103,13 @@ Claude Code or Copilot CLI headless, with every tool disabled, on your own login
    GitHub shows a review comment: the flagged lines (`line` to `endLine`) in the file as the reviewer saw it, read from
    the reviewed commit so it still works after cleanup. Switch to *Diff* for the task's change to that file (or, for a
    closed finding, what changed since the review) or *Now* for the same place in the task's latest commit.
+   Reviewers are asked to back each blocking finding with `evidence` (the command they ran and what it printed, or
+   the code path they traced); the dialog shows it, and the Implementer is asked to repeat that check after its fix.
 7. **Consolidation is automatic.** Blocking findings → the Implementer becomes READY again in fix mode with the
    consolidated package; run it, then the reviews again. No blocking findings → *Final Architect Verification* becomes READY.
 8. **Run Final Architect Verification.** A fresh process resumes the exact Architect conversation when supported, or reads a fresh briefing. It writes
    `final/assessment.md` + `assessment.json` (complexity, findings, fixes, tests, regression/security/overall risk,
-   human-review recommendation).
+   human-review recommendation, and the one fact the change is safe because of with how far it was checked).
 9. **Ready for PR.** Confirm the assessment; the task becomes `READY_FOR_PR`. Push the task's branch and open the PR yourself. With GitHub PR sync, the task moves to PR Created and then Merged on its own; otherwise mark each step by hand. Once it's Merged, use **Clean up worktree** to remove the local checkout when its safety checks pass.
 
 If the maximum number of review iterations is reached with blocking findings left, or a blocking finding is raised a

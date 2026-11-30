@@ -447,12 +447,12 @@ When done, submit this JSON shape to flowctl (see below):
 
 
 _LEAN_FINDING_KEYS = ("id", "severity", "blocking", "file", "line", "endLine", "title", "description", "recommendation",
-                      "occurrence")
+                      "evidence", "occurrence")
 
 
 def lean_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    # Most findings name a single line; an empty endLine would only be noise in the prompt.
-    return [{k: f[k] for k in _LEAN_FINDING_KEYS if k in f and not (k == "endLine" and f[k] is None)}
+    # Most findings name a single line and many carry no evidence; empty values would only be noise in the prompt.
+    return [{k: f[k] for k in _LEAN_FINDING_KEYS if k in f and not (k in ("endLine", "evidence") and f[k] is None)}
             for f in findings]
 
 
@@ -485,7 +485,8 @@ and list the finding id in `knownIssues`. Do not expand scope beyond the finding
 Fix what each finding is asking for, not just its wording. A change that only matches the wording (for example,
 a test that asserts a default value instead of exercising the behaviour) will be re-raised. A finding with
 `occurrence` 2 or more has already been re-raised; if a blocking finding comes back a third time, the loop stops
-for a human decision.
+for a human decision. A finding's `evidence` is how the reviewer showed the problem: after your fix, rerun its
+command or retrace its path, and say what it shows now in the finding's `rationale`.
 
 {_premise_block(findings)}If you believe a blocking finding is wrong or out of scope, do not work around it: dispute it in
 `findingResponses` with a concrete rationale. The reviewer must rule on every dispute, and if it upholds the
@@ -848,6 +849,11 @@ Report fewer, better findings:
 - `recommendation`: at most 2 sentences — the fix, not a tutorial.
 - `summary`: at most 2 sentences.
 - Do not report the same root cause twice; give one finding and mention the other locations in its description.
+- `evidence`: back every blocking finding with what shows the problem is real. Give the command you ran and the
+  few lines of its output that show the problem, next to what the requirements say should happen. A failing test or
+  a short script counts; keep any script you write in `{ctx.run_dir.as_posix()}`, never in the worktree. When
+  nothing can be run, give the path you traced instead, step by step with `file:line`. If you can give neither,
+  reconsider whether the finding is blocking.
 
 Number new findings `{id_prefix}-001`, `{id_prefix}-002`, ...; AgentFlow assigns the final ids so an id always
 means the same issue for the whole task. Severity is one of
@@ -873,7 +879,8 @@ Submit this JSON shape to flowctl (see below):
       "endLine": 145,
       "title": "Short title",
       "description": "What is wrong and why it matters",
-      "recommendation": "How to fix it"
+      "recommendation": "How to fix it",
+      "evidence": "Ran `dotnet test --filter EmptyInput`: NullReferenceException at src/Foo.cs:142. Acceptance criterion 2 expects an empty list."
     }}
   ]{prior_field}
 }}
@@ -963,6 +970,21 @@ The complete files are under `{(ctx.task_dir / 'findings').as_posix()}` and `{(c
 - Look for anything the reviewers might have missed given your understanding of the original ticket.
 - Do NOT modify code. If you find a real problem, describe it in the assessment and recommend human review.
 
+## The fact the change is safe because of
+
+Most changes that look risky are safe because of one fact, such as "the new cache key is only read by the export
+path". Name that fact as `safetyFact.claim`, then take it as far as you cheaply can and report where it stopped as
+`evidenceLevel`:
+
+- `stated`: you believe it but have not checked.
+- `cited`: you can point at the `file:line` that makes it true.
+- `traced`: you walked every path that could break it and none does.
+- `ran`: a test or short script that would fail if the fact were false passes. Keep any script in
+  `{ctx.run_dir.as_posix()}`, never in the worktree.
+- `reproduced`: you saw it hold in the running application.
+
+`proof` is the `file:line`, the trace, or the command with the lines of output that show it.
+
 ## Risk factors to weigh
 
 authentication or authorization changes, payments, database migrations, data deletion, cross-tenant behaviour,
@@ -976,7 +998,7 @@ fully undoes), weak error detection (swallowed errors or silent fallbacks that w
 1. Write a human-readable assessment to `{assessment_md.as_posix()}` covering: task summary, complexity,
    original scope, implementation performed, files/components affected, key findings during implementation,
    review findings, fixes made, tests performed, known limitations, outstanding uncertainty, regression risk,
-   security risk, overall risk, human review recommendation.
+   security risk, overall risk, the safety fact with its evidence, human review recommendation.
 
 2. Submit this JSON shape to flowctl (see below):
 
@@ -1000,6 +1022,7 @@ fully undoes), weak error detection (swallowed errors or silent fallbacks that w
   "overallRisk": "LOW | MEDIUM | HIGH",
   "riskFactors": ["..."],
   "requirementsVerified": true,
+  "safetyFact": {{ "claim": "The one fact the change is safe because of", "evidenceLevel": "stated | cited | traced | ran | reproduced", "proof": "file:line, the trace, or the command and its output" }},
   "humanReviewRecommendation": "LOW: normal PR review is sufficient / MEDIUM: focused human review recommended / HIGH: specialist or manual verification strongly recommended — plus specifics"
 }}
 ```

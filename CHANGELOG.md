@@ -8,7 +8,9 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
-## Unreleased
+## 1.2.5 - 2026-12-01
+
+Source: the version commit tagged `v1.2.5` on `main`.
 
 - The Architect's implementation plan names at least one other approach it considered and why it
   rejected it, so the human approving the plan sees the trade-off.

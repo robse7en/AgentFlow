@@ -8,7 +8,9 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
-## Unreleased
+## 1.2.6 - 2026-12-09
+
+Source: the version commit tagged `v1.2.6` on `main`.
 
 - Agents can report a problem with their task or its environment with `flowctl report --kind <kind>
   --message "…"`, even when they worked around it. A report never changes the run. Reports are

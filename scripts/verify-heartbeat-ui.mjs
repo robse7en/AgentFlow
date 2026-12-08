@@ -5,15 +5,29 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(new URL('../frontend/package.json', import.meta.url));
 const { createServer } = require('vite');
-const { createSSRApp } = require('vue');
-const { renderToString } = require('@vue/server-renderer');
 const root = fileURLToPath(new URL('../frontend', import.meta.url));
+// The component reads the activity store, which needs a Pinia installed in the app that renders it.
+// Rendering happens in a module Vite loads, so `vue` and `pinia` resolve to the same copies the
+// component gets; a Vue or Pinia required from this script would be separate copies it never sees.
+const RENDER = 'virtual:render-heartbeat';
+const renderModule = {
+    name: 'render-heartbeat',
+    resolveId: (id) => (id === RENDER ? `\0${RENDER}` : null),
+    load: (id) => (id === `\0${RENDER}` ? `
+        import { createSSRApp } from 'vue';
+        import { renderToString } from 'vue/server-renderer';
+        import { createPinia } from 'pinia';
+        import Heartbeat from '/src/components/AgentHeartbeat.vue';
+        export const render = (node) =>
+            renderToString(createSSRApp(Heartbeat, { node, taskKey: 'UI-1' }).use(createPinia()));
+    ` : null),
+};
 const server = await createServer({
     root, server: { middlewareMode: true }, appType: 'custom',
-    optimizeDeps: { noDiscovery: true, entries: [] },
+    optimizeDeps: { noDiscovery: true, entries: [] }, plugins: [renderModule],
 });
 try {
-    const { default: Heartbeat } = await server.ssrLoadModule('/src/components/AgentHeartbeat.vue');
+    const { render } = await server.ssrLoadModule(RENDER);
     const snapshot = (age, state = 'RUNNING', received = true) => ({
         state,
         lastRun: {
@@ -28,7 +42,6 @@ try {
             },
         },
     });
-    const render = (node) => renderToString(createSSRApp(Heartbeat, { node }));
     assert.match(await render(snapshot('09')), /Agent reported.*9m ago/);
     assert.match(await render(snapshot('10')), /Signal overdue/);
     assert.match(await render(snapshot('10', 'RUNNING', false)), /Signal overdue.*started 10m ago/);
@@ -47,3 +60,6 @@ try {
 } finally {
     await server.close();
 }
+// Only reached when every check passed (a failed assertion throws past this). Server rendering never
+// unmounts the component, so the shared clock's interval (useNow) would keep Node running forever.
+process.exit(0);

@@ -56,7 +56,7 @@ try {
             }] },
         }],
     } }));
-    assert.match(evidenceHtml, /tokens unknown/);
+    assert.match(evidenceHtml, /usage unknown/);
     assert.match(evidenceHtml, /&lt;script&gt;unsafe&lt;\/script&gt;/);
     assert.ok(!evidenceHtml.includes('<script>unsafe'));
     console.log('Evidence UI passed: unknown usage and escaped verification output.');
@@ -94,7 +94,7 @@ try {
         new URL('../frontend/node_modules/vue-router/dist/vue-router.mjs', import.meta.url).href
     );
     const router = createRouter({ history: createMemoryHistory(), routes: [
-        { path: '/', component: Home }, { path: '/tasks/new', component: Home },
+        { path: '/', component: Home }, { path: '/tasks/new', name: 'new-task', component: Home },
         { path: '/tasks/:jiraKey', name: 'task', component: Home },
     ] });
     await router.push('/');
@@ -103,9 +103,12 @@ try {
     assert.match(homeHtml, /Answer questions/);
     assert.match(homeHtml, /node=worker_abc/);
     assert.match(homeHtml, /&lt;script&gt;ticket&lt;\/script&gt;/);
-    assert.match(homeHtml, /Search tickets/);
+    assert.match(homeHtml, /Search tasks or repositories/);
     assert.ok(!homeHtml.includes('<script>ticket'));
     console.log('Dashboard rendering passed: attention queue, worker link, search, escaped ticket title.');
 } finally {
     await server.close();
 }
+// Only reached when every check passed (a failed assertion throws past this). Server rendering never
+// unmounts components, so a live timer they start (HomeView's clock) would keep Node running forever.
+process.exit(0);

@@ -6,7 +6,15 @@ states, worker capacity, verification, reviews or approval rules.
 
 ## Agent reporting
 
-New agent briefings request a report at the start and roughly every five minutes of active
+Briefings ask for heartbeats only from agents whose activity AgentFlow cannot otherwise see. The
+desktop app reads Claude Code, Codex and GitHub Copilot CLI transcripts (see
+[the activity map](activity-map.md)), so its briefings for those harnesses ask for none: the
+transcript already shows the agent is alive, and reporting would only spend the agent's calls. The
+harness's type decides, as it does for the activity map, so a renamed Claude Code harness counts and
+a generic CLI does not. A generic CLI on the desktop app, and every harness on the Python backend,
+are still asked.
+
+Those briefings request a report at the start and roughly every five minutes of active
 work, including after a long tool returns:
 
 ```text
@@ -29,7 +37,9 @@ backend and flowctl are upgraded, or receive the instructions in their next gene
 ## Display and configuration
 
 Agent nodes and expanded worker cards show the age of the last report and its phase. Before
-the first report they show that a signal is awaited. An overdue signal is a warning to inspect
+the first report they show that a signal is awaited. When the run's transcript is read, its activity
+replaces the report: the call that is running, "Working · transcript written 12s ago", or "No
+transcript writes for 6m", which turns into a warning at the same threshold. An overdue signal is a warning to inspect
 the pane, not a failure verdict. Existing terminal inspection/recovery controls remain available.
 
 ```json
@@ -52,6 +62,7 @@ the server observation time plus monotonic elapsed time to avoid browser/server 
 ## Interpretation and limits
 
 - A heartbeat proves only that the authenticated agent reported; it is not verified progress.
+- A retry's briefing says an attempt "sent no progress report" only if that attempt was asked for one.
 - No background watchdog is introduced. A model cannot send a report while blocked inside a
   long tool call. Quiet work can therefore become overdue even when it is healthy.
 - Existing terminal/session observations are separate; a live shell cannot prove agent health.

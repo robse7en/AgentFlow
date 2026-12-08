@@ -35,6 +35,7 @@ fn context(fields: &Value) -> PromptContext {
         max_iterations: fields["max_iterations"].as_i64().unwrap(),
         flowctl_path: text("flowctl_path"),
         previous_review_sha: fields["previous_review_sha"].as_str().map(String::from),
+        activity_observed: fields["activity_observed"].as_bool().unwrap_or(false),
     }
 }
 
@@ -167,6 +168,7 @@ fn make_ctx() -> PromptContext {
         max_iterations: 5,
         flowctl_path: "D:/agentflow/bin/flowctl".into(),
         previous_review_sha: None,
+        activity_observed: false,
     }
 }
 

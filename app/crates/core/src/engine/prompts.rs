@@ -29,6 +29,9 @@ pub struct PromptContext {
     pub max_iterations: i64,
     pub flowctl_path: String,
     pub previous_review_sha: Option<String>,
+    /// True when AgentFlow reads this run's harness transcript (Claude Code, Codex, Copilot): its
+    /// activity already shows the agent is alive, so no heartbeat is asked for.
+    pub activity_observed: bool,
 }
 
 // ------------------------------------------------------------------------------ Python's str helpers
@@ -143,10 +146,24 @@ pub fn submission_path(run_dir: &Path) -> PathBuf {
     run_dir.join("submission.json")
 }
 
+const HEARTBEAT: &str = r#"- Report responsiveness at the start of this run and roughly every five minutes while
+  actively working, including after a long tool call returns:
+
+      flowctl heartbeat --phase working
+
+  Other phases: investigating, implementing, testing, reviewing. Use the current explicit
+  --run ID. Do not create a background heartbeat loop: it could mask a stuck agent.
+  Skip reports while waiting for a human answer. A heartbeat does not prove progress or
+  completion and does not change workflow state. If rejected, inspect the error; do not
+  reuse an older run or another agent's credentials.
+
+"#;
+
 fn flowctl_block(ctx: &PromptContext) -> String {
     let submission = as_posix(&submission_path(&ctx.run_dir));
     let (key, role, run_id, flowctl) = (&ctx.jira_key, &ctx.role, ctx.run_id, &ctx.flowctl_path);
     let (sep, glyph) = (super::decisions::ANSWER_SEPARATOR, super::decisions::ANSWER_SEPARATOR.trim());
+    let heartbeat = if ctx.activity_observed { "" } else { HEARTBEAT };
     format!(
         r#"## Reporting back to AgentFlow (mandatory)
 
@@ -163,18 +180,7 @@ literal fallback if the environment variable itself is somehow unset:
 
     {flowctl}
 
-- Report responsiveness at the start of this run and roughly every five minutes while
-  actively working, including after a long tool call returns:
-
-      flowctl heartbeat --phase working
-
-  Other phases: investigating, implementing, testing, reviewing. Use the current explicit
-  --run ID. Do not create a background heartbeat loop: it could mask a stuck agent.
-  Skip reports while waiting for a human answer. A heartbeat does not prove progress or
-  completion and does not change workflow state. If rejected, inspect the error; do not
-  reuse an older run or another agent's credentials.
-
-- If you need a human decision before you can continue, ask each question with:
+{heartbeat}- If you need a human decision before you can continue, ask each question with:
 
       flowctl question --message "Your question here"
 
@@ -1128,16 +1134,16 @@ pub fn previous_attempt(attempt: &Value) -> String {
             status.push(format!("Its harness process exited with code {code}."));
         }
     }
-    if launched {
-        let heartbeat = attempt.get("heartbeat").filter(|h| truthy(Some(h)));
-        status.push(match heartbeat {
-            Some(h) => format!(
-                "Its last progress report was phase `{}` at {}.",
-                py_format(&h["phase"]),
-                py_format(&h["receivedAt"])
-            ),
-            None => "It sent no progress report.".into(),
-        });
+    let heartbeat = attempt.get("heartbeat").filter(|h| truthy(Some(h)));
+    if let (true, Some(h)) = (launched, heartbeat) {
+        status.push(format!(
+            "Its last progress report was phase `{}` at {}.",
+            py_format(&h["phase"]),
+            py_format(&h["receivedAt"])
+        ));
+    } else if launched && !truthy(attempt.get("activityObserved")) {
+        // An attempt whose transcript AgentFlow read was never asked for progress reports.
+        status.push("It sent no progress report.".into());
     }
     if !status.is_empty() {
         paragraphs.push(status);

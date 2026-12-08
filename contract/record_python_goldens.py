@@ -550,6 +550,9 @@ PROMPT_ATTEMPT_CASES = [
     ("attempt-outside-ownership-many", {**ATTEMPT, "outsideOwnership": {
         "baseSha": "c" * 40, "paths": [f"src/x{n}.ts" for n in range(52)]}}),
     ("attempt-outside-ownership-empty", {**ATTEMPT, "outsideOwnership": {"baseSha": "c" * 40, "paths": []}}),
+    # An attempt AgentFlow watched through its transcript was never asked for progress reports.
+    ("attempt-observed-no-heartbeat", {**ATTEMPT, "heartbeat": None, "activityObserved": True}),
+    ("attempt-observed-with-heartbeat", {**ATTEMPT, "activityObserved": True}),
     # Problems the attempt reported with `flowctl report`: agent-written, so fenced and clipped like answers.
     ("attempt-reports", {**ATTEMPT, "answers": [], "reports": [
         {"runNumber": 1, "kind": "credential", "text": "JIRA_TOKEN rejected with 401 — used the MCP"},
@@ -598,6 +601,9 @@ PROMPT_CASES: list[tuple[str, str, dict, dict, str]] = [
     ("final-architect", "final_architect", {}, {"final_sha": "c" * 40, "history": HISTORY}, "none"),
     ("final-architect-manifest", "final_architect", {}, {"final_sha": "c" * 40, "history": HISTORY}, "manifest"),
     ("orchestrator", "orchestrator", {"role": "orchestrator"}, {}, "none"),
+    # A harness whose transcript AgentFlow reads is not asked for heartbeats (the Rust core sets this).
+    ("code-review-activity-observed", "code_review", {"role": "code_reviewer", "activity_observed": True},
+     {"sha": SHA, "implementation_summary": "x", "requirements": {}, "verification": "none"}, "none"),
     ("architect-planning", "orchestrator", {"role": "architect"}, {}, "none"),
     ("worker", "worker", {"role": "implementer"}, {"item": {
         "plan_key": "api", "worktree_path": "D:/agentflow/worktrees/DE-1-worker-api", "branch_name": "agentflow-worker/DE-1/api",

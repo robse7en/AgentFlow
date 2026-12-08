@@ -203,8 +203,9 @@ export const SILENCE_AFTER_MS = 60_000
 /**
  * The heartbeat line from activity: "Shell · cargo test · 6m" while a call runs, "No transcript
  * writes for 6m" when the transcript has gone quiet with no call running (`silentMs` is how long;
- * it is 0 while a call runs, which is not silence). Null leaves the
- * heartbeat as it was (a model step in progress with recent writes, or no activity data).
+ * it is 0 while a call runs, which is not silence), and "Working · transcript written 12s ago"
+ * otherwise. Agents whose transcripts are read are not asked for heartbeats, so recent writes are
+ * their only sign of life. Null leaves the heartbeat as it was (no activity data, or no write yet).
  */
 export function pulseLine(runs: RunActivity[], now: number): { text: string; silentMs: number } | null {
   const live = runs.filter(isLiveRun)
@@ -219,6 +220,7 @@ export function pulseLine(runs: RunActivity[], now: number): { text: string; sil
   if (written > 0 && now - written >= SILENCE_AFTER_MS) {
     return { text: `No transcript writes for ${formatSpan(now - written)}`, silentMs: now - written }
   }
+  if (written > 0) return { text: `Working · transcript written ${formatSpan(now - written)} ago`, silentMs: 0 }
   return null
 }
 

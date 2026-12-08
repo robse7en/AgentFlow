@@ -405,6 +405,13 @@ impl Engine {
         Ok(Some(run_id))
     }
 
+    /// Whether AgentFlow reads transcripts of the harness configured under `key`: by its type, as the
+    /// activity trackers decide, so a renamed Claude harness counts and an unknown key does not.
+    fn observes_activity(&self, key: Option<&str>) -> bool {
+        key.and_then(|key| self.harnesses().get(key).ok().map(|adapter| activity::parses(&adapter.config.kind)))
+            .unwrap_or(false)
+    }
+
     fn agent_config(&self, state: &TaskState, index: usize) -> Map<String, Value> {
         let nodes: Vec<_> = state.nodes.iter().map(|n| &n.row).collect();
         resolve_agent_config(&self.config(), &self.harnesses(), &state.task, &nodes, &state.nodes[index], None)
@@ -915,6 +922,7 @@ impl Engine {
             "error": latest.error, "exitCode": latest.exit_code,
             "heartbeat": heartbeat.map(|(at, phase)| json!({"phase": phase, "receivedAt": attempt_time(Some(&at))})),
             "role": role, "answers": answers, "reports": reports, "worktree": null,
+            "activityObserved": self.observes_activity(latest.harness.as_deref()),
         });
         if let Some(path) = worktree {
             // Each listing that git cannot produce is null and reported on its own; neither blocks the launch.
@@ -960,6 +968,11 @@ impl Engine {
         let node = &state.nodes[index];
         let task_workspace = workspace(task);
         let root = PathBuf::from(&task.worktree_path);
+        // The run's own harness; a briefing preview (no run yet) uses the one it would launch with.
+        let harness = match state.runs.iter().find(|r| r.id == run_id) {
+            Some(run) => run.harness.clone(),
+            None => self.agent_config(state, index).get("harness").and_then(Value::as_str).map(String::from),
+        };
         let mut ctx = PromptContext {
             jira_key: task.jira_key.clone(),
             project_dir: task.project_relative_path.as_deref().filter(|p| !p.is_empty()).map(|p| root.join(p)),
@@ -975,6 +988,7 @@ impl Engine {
             max_iterations: task.max_review_iterations,
             flowctl_path: as_posix(&self.bin_dir.join("flowctl")),
             previous_review_sha: None,
+            activity_observed: self.observes_activity(harness.as_deref()),
         };
         match node.key.as_str() {
             spec::ORCHESTRATOR => Ok(prompts::orchestrator(&ctx)),

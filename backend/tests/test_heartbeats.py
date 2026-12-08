@@ -50,3 +50,28 @@ async def test_heartbeat_phase_is_bounded(engine, phase):
     run = add_run(engine, wf.IMPLEMENTER)
     with pytest.raises(WorkflowError):
         await engine.agent_heartbeat('TEST-1', 'implementer', run, phase)
+
+
+def test_only_observed_runs_are_spared_the_heartbeat_request(tmp_path):
+    """The desktop core reads Claude, Codex and Copilot transcripts, so their activity already shows the
+    agent is alive. This backend reads none, so its briefings keep asking for heartbeats."""
+    from agentflow.workflow import prompts
+    ctx = prompts.PromptContext(
+        jira_key="TEST-1", worktree_root=tmp_path, project_dir=None, task_dir=tmp_path, run_dir=tmp_path / "run",
+        run_id=7, role="implementer", base_branch="main", branch_name="agent/TEST-1", additional_context="",
+        iteration=1, max_iterations=3, flowctl_path="flowctl")
+    assert "flowctl heartbeat --phase working" in prompts._flowctl_block(ctx)
+    observed = prompts._flowctl_block(prompts.PromptContext(**{**ctx.__dict__, "activity_observed": True}))
+    assert "heartbeat" not in observed and "flowctl question" in observed
+
+
+def test_a_retry_mentions_missing_heartbeats_only_when_they_were_asked_for():
+    from agentflow.workflow import prompts
+    attempt = {"unfinishedAttempts": 1, "runNumber": 3, "harness": "claude", "model": None,
+               "startedAt": "2026-11-01 10:04 UTC", "endedAt": None, "launched": True, "error": None,
+               "exitCode": None, "heartbeat": None, "answers": [], "worktree": None}
+    assert "It sent no progress report." in prompts.previous_attempt(attempt)
+    assert "It sent no progress report." not in prompts.previous_attempt({**attempt, "activityObserved": True})
+    reported = {**attempt, "activityObserved": True,
+                "heartbeat": {"phase": "testing", "receivedAt": "2026-11-01 10:27 UTC"}}
+    assert "phase `testing` at 2026-11-01 10:27 UTC" in prompts.previous_attempt(reported)

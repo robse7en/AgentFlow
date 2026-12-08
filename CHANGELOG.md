@@ -14,6 +14,11 @@ shown below. Tags must be pushed separately to share them with other checkouts.
   --message "…"`, even when they worked around it. A report never changes the run. Reports are
   listed in the task's new **Reports** tab, logged as events, kept in the task's `reports.json`, and
   passed to a retry's briefing. Both backends and both `flowctl` clients support it.
+- Briefings no longer ask Claude Code, Codex or Copilot agents for heartbeats on the desktop app: their
+  transcripts already show they are alive. The harness's type decides, as for the activity map. A
+  recently written transcript now reads "Working · transcript written 12s ago" instead of falling
+  back to the heartbeat age, so these runs are never shown as overdue while their transcript moves.
+  Generic CLI harnesses, and the Python backend, still ask.
 
 ## 1.2.5 - 2026-12-01
 

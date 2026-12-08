@@ -31,6 +31,9 @@ class PromptContext:
     max_iterations: int
     flowctl_path: str
     previous_review_sha: str | None = None
+    # True when AgentFlow reads this run's harness transcript (the desktop core, for Claude Code, Codex
+    # and Copilot): its activity already shows the agent is alive, so no heartbeat is asked for.
+    activity_observed: bool = False
 
 
 def _repo_access(ctx: PromptContext) -> str:
@@ -63,8 +66,23 @@ def submission_path(run_dir: Path) -> Path:
     return run_dir / "submission.json"
 
 
+_HEARTBEAT = """- Report responsiveness at the start of this run and roughly every five minutes while
+  actively working, including after a long tool call returns:
+
+      flowctl heartbeat --phase working
+
+  Other phases: investigating, implementing, testing, reviewing. Use the current explicit
+  --run ID. Do not create a background heartbeat loop: it could mask a stuck agent.
+  Skip reports while waiting for a human answer. A heartbeat does not prove progress or
+  completion and does not change workflow state. If rejected, inspect the error; do not
+  reuse an older run or another agent's credentials.
+
+"""
+
+
 def _flowctl_block(ctx: PromptContext) -> str:
     submission = submission_path(ctx.run_dir).as_posix()
+    heartbeat = "" if ctx.activity_observed else _HEARTBEAT
     return f"""## Reporting back to AgentFlow (mandatory)
 
 AgentFlow tracks your progress through the `flowctl` command, which is on your PATH and already
@@ -80,18 +98,7 @@ literal fallback if the environment variable itself is somehow unset:
 
     {ctx.flowctl_path}
 
-- Report responsiveness at the start of this run and roughly every five minutes while
-  actively working, including after a long tool call returns:
-
-      flowctl heartbeat --phase working
-
-  Other phases: investigating, implementing, testing, reviewing. Use the current explicit
-  --run ID. Do not create a background heartbeat loop: it could mask a stuck agent.
-  Skip reports while waiting for a human answer. A heartbeat does not prove progress or
-  completion and does not change workflow state. If rejected, inspect the error; do not
-  reuse an older run or another agent's credentials.
-
-- If you need a human decision before you can continue, ask each question with:
+{heartbeat}- If you need a human decision before you can continue, ask each question with:
 
       flowctl question --message "Your question here"
 
@@ -714,10 +721,12 @@ def previous_attempt(attempt: dict[str, Any]) -> str:
     exit_code = attempt.get("exitCode")
     if exit_code is not None and f"code {exit_code}" not in error:
         status.append(f"Its harness process exited with code {exit_code}.")
-    if launched:
-        heartbeat = attempt.get("heartbeat")
-        status.append(f"Its last progress report was phase `{heartbeat['phase']}` at {heartbeat['receivedAt']}."
-                      if heartbeat else "It sent no progress report.")
+    heartbeat = attempt.get("heartbeat")
+    if launched and heartbeat:
+        status.append(f"Its last progress report was phase `{heartbeat['phase']}` at {heartbeat['receivedAt']}.")
+    elif launched and not attempt.get("activityObserved"):
+        # An attempt whose transcript AgentFlow read was never asked for progress reports.
+        status.append("It sent no progress report.")
     if status:
         paragraphs.append(status)
     answers = attempt.get("answers") or []

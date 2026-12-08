@@ -4,6 +4,7 @@
 
 mod engine_support;
 
+use agentflow_core::config::HarnessConfig;
 use agentflow_core::db::table::{self, Tracked};
 use agentflow_core::db::{AgentQuestionRow, AgentSessionRow, DbTime, Json, NodeRunRow, new_uid};
 use agentflow_core::engine::launch::RunNodeRequest;
@@ -202,6 +203,47 @@ async fn test_retry_after_a_harness_exit_briefs_the_previous_attempt() {
     assert_eq!(h.git.calls_of("changed_paths"), vec![vec![worktree(&h), START.to_string(), HEAD.to_string()]]);
     // This run records its own start for any later retry.
     assert_eq!(recorded_start(&h, spec::IMPLEMENTER), json!(HEAD));
+}
+
+/// AgentFlow reads Claude, Codex and Copilot transcripts, so their activity already shows the agent
+/// is alive: asking them for heartbeats too only spends their calls. Decided by the harness's type,
+/// as the activity trackers decide, so a renamed Claude harness counts and a generic CLI does not.
+#[tokio::test]
+async fn test_only_harnesses_whose_transcripts_are_read_are_spared_heartbeats() {
+    let h = engine().await;
+    h.configure(|config| {
+        let claude = config.harnesses["claude"].clone();
+        let generic = HarnessConfig { kind: "generic-cli".into(), ..claude.clone() };
+        config.harnesses.insert("my-claude".into(), claude);
+        config.harnesses.insert("my-cli".into(), generic);
+    });
+    h.launchable();
+    for (harness, asked) in [("claude", false), ("my-claude", false), ("my-cli", true)] {
+        h.configure(|config| config.agents.implementer.harness = harness.into());
+        h.usable_harnesses();
+        h.add_run(spec::IMPLEMENTER, "COMPLETED", None);
+        h.with_task(|state| {
+            let index = state.node_index(spec::IMPLEMENTER).unwrap();
+            state.nodes[index].state = "READY".into();
+        });
+        run(&h, spec::IMPLEMENTER).await;
+        let prompt = prompt_of_latest_run(&h, spec::IMPLEMENTER);
+        assert_eq!(prompt.contains("flowctl heartbeat"), asked, "{harness}");
+    }
+}
+
+/// A retry of an attempt that was never asked for heartbeats must not read its silence as a symptom.
+#[tokio::test]
+async fn test_a_retry_does_not_blame_an_observed_attempt_for_sending_no_heartbeat() {
+    let h = launching().await;
+    let failed = failed_attempt(&h, Attempt::default());
+    h.with_task(|state| {
+        let index = state.runs.iter().position(|r| r.id == failed).unwrap();
+        state.runs[index].harness = Some("claude".into());
+    });
+    run(&h, spec::IMPLEMENTER).await;
+    let section = section(&h, spec::IMPLEMENTER);
+    assert!(!section.contains("It sent no progress report."), "{section}");
 }
 
 /// A retry that isn't told about the broken credential hits it again (Python: test_reports.py).

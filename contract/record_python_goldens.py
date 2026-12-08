@@ -550,6 +550,10 @@ PROMPT_ATTEMPT_CASES = [
     ("attempt-outside-ownership-many", {**ATTEMPT, "outsideOwnership": {
         "baseSha": "c" * 40, "paths": [f"src/x{n}.ts" for n in range(52)]}}),
     ("attempt-outside-ownership-empty", {**ATTEMPT, "outsideOwnership": {"baseSha": "c" * 40, "paths": []}}),
+    # Problems the attempt reported with `flowctl report`: agent-written, so fenced and clipped like answers.
+    ("attempt-reports", {**ATTEMPT, "answers": [], "reports": [
+        {"runNumber": 1, "kind": "credential", "text": "JIRA_TOKEN rejected with 401 — used the MCP"},
+        {"runNumber": 2, "kind": "tool", "text": "``` not a fence " + "é" * 1100}]}),
 ]
 LOCAL_KEY ="LOCAL-550E8400-E29B-41D4-A716-446655440000"
 LOCAL_CTX = dict(jira_key=LOCAL_KEY, branch_name=f"agent/{LOCAL_KEY}",

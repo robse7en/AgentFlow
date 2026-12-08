@@ -279,6 +279,7 @@ pub fn router_with_ui(app: Arc<App>, dist: Option<PathBuf>) -> Router {
         .route("/api/tasks/{jira_key}/agent/question", post(agent::question))
         .route("/api/tasks/{jira_key}/agent/heartbeat", post(agent::heartbeat))
         .route("/api/tasks/{jira_key}/agent/lesson", post(agent::lesson))
+        .route("/api/tasks/{jira_key}/agent/report", post(agent::report))
         .route("/api/tasks/{jira_key}/agent/running", post(agent::running))
         .route("/api/tasks/{jira_key}/agent/complete", post(agent::complete))
         .route("/api/tasks/{jira_key}/agent/finding", post(agent::finding))

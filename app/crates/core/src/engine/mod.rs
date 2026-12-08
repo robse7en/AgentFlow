@@ -26,6 +26,7 @@ pub mod pr_tracking;
 pub mod projects;
 pub mod prompts;
 pub mod recovery;
+pub mod reports;
 pub mod result_models;
 pub mod review_loop;
 mod review_support;

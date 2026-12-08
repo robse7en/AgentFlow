@@ -93,6 +93,16 @@ enum Command {
         #[arg(long, short = 'm')]
         message: String,
     },
+    /// Report a problem with your task or environment; does not change this run
+    Report {
+        #[command(flatten)]
+        common: Common,
+        #[arg(long, default_value = "other", value_parser = ["environment", "tool", "credential", "instructions", "other"])]
+        kind: String,
+        /// What is wrong, in one line
+        #[arg(long, short = 'm')]
+        message: String,
+    },
     /// Questions answered; node is RUNNING again
     Running {
         #[command(flatten)]
@@ -391,6 +401,16 @@ fn heartbeat(target: Target, phase: String) -> Result<()> {
     Ok(())
 }
 
+fn report(target: Target, kind: String, message: String) -> Result<()> {
+    target.require()?;
+    let result = target.post("report", object([("kind", json!(kind)), ("message", json!(message))]), || {})?;
+    println!(
+        "Problem reported ({} from this run). It does not change this run: keep working, or run flowctl fail if you cannot continue.",
+        text(result.get("count"))
+    );
+    Ok(())
+}
+
 fn lesson(target: Target, message: String) -> Result<()> {
     target.require()?;
     let result = target.post("lesson", object([("message", json!(message))]), || {})?;
@@ -578,6 +598,7 @@ fn main() -> ExitCode {
         Command::Question { common, message, file, choices } => question(Target::from(common), message, file, choices),
         Command::Heartbeat { common, phase } => heartbeat(Target::from(common), phase),
         Command::Lesson { common, message } => lesson(Target::from(common), message),
+        Command::Report { common, kind, message } => report(Target::from(common), kind, message),
         Command::Running { common } => running(Target::from(common)),
         Command::Complete { common, file, json, summary, sha, verdict } => {
             complete(Target::from(common), Completion { file, json, summary, sha, verdict })

@@ -340,6 +340,7 @@
       "uid": "str"
     }
   ],
+  "reports": [],
   "repositoryRoot": "str",
   "requirements": {
     "acceptanceCriteria": "str",

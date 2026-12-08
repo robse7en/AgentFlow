@@ -65,6 +65,7 @@ from . import assurance
 from . import review_loop
 from . import finding_code
 from . import lessons
+from . import reports
 from . import estimates
 from .screen_tracking import ScreenTracker
 from .usage import UsagePending, UsageReport, collect_usage, cost_kind as _cost_kind, prepare_baseline, run_usage
@@ -2159,6 +2160,49 @@ class WorkflowEngine:
         await self._publish(jira_key)
         return result
 
+    def _snapshot_reports(self, task: Task) -> list[dict[str, Any]]:
+        """The task's reports for the UI. An unreadable file shows none here; every write fails closed."""
+        try:
+            return reports.read(self.workspace(task).root)
+        except reports.ReportError:
+            return []
+
+    async def agent_report(self, jira_key: str, role: str, run_id: int | None, kind: str,
+                           message: str) -> dict[str, Any]:
+        """Record a problem an agent hit with its task or environment. Only a record for the human who
+        maintains the setup: the run and the workflow carry on unchanged."""
+        try:
+            line = reports.validate(kind, message)
+        except reports.ReportError as exc:
+            raise WorkflowError(str(exc), 422) from exc
+        async with self._lock(jira_key):
+            with self.db.session() as session:
+                task = self._load_task(session, jira_key)
+                node, run = self._resolve_run(session, task, role, run_id)
+                if run.state not in ACTIVE_STATES or node.state not in ACTIVE_STATES:
+                    raise WorkflowError("Reports require an active run and node", 409)
+                root = self.workspace(task).root
+                try:
+                    items = reports.read(root)
+                except reports.ReportError as exc:
+                    raise WorkflowError(str(exc), 409) from exc
+                from_run = sum(1 for item in items if item.get("runId") == run.id)
+                if from_run >= reports.MAX_PER_RUN:
+                    raise WorkflowError(f"This run already sent {reports.MAX_PER_RUN} reports", 409)
+                if len(items) >= reports.MAX_PER_TASK:
+                    raise WorkflowError(f"This task already has {reports.MAX_PER_TASK} reports", 409)
+                report = {"uid": str(uuid4()), "role": node.role, "nodeKey": node.key, "nodeLabel": node.label,
+                          "runId": run.id, "runNumber": run.run_number, "kind": kind, "text": line,
+                          "createdAt": _iso(_now())}
+                try:
+                    instructions.atomic_json(reports.path(root), {"schema": 1, "reports": [*items, report]})
+                except instructions.InstructionError as exc:
+                    raise WorkflowError(f"Could not save the task's reports: {exc}", 409) from exc
+                self._log(session, task, f"{node.label} reported a problem ({kind})", node_key=node.key)
+                result = {"ok": True, "uid": report["uid"], "count": from_run + 1}
+        await self._publish(jira_key)
+        return result
+
     async def decide_lesson(self, jira_key: str, uid: str, approve: bool, text: str | None = None) -> dict[str, Any]:
         """A human approves (optionally edited) or dismisses a proposed lesson. Approving appends it to
         the role's `.agentflow-instructions` file in the task's original repository checkout: never the
@@ -3313,6 +3357,8 @@ class WorkflowEngine:
             "role": str(role),
             "answers": [{"runNumber": numbers[q.node_run_id], "question": q.message, "answer": q.answer or ""}
                         for q in questions[-10:]],
+            "reports": [{"runNumber": numbers[r["runId"]], "kind": r.get("kind"), "text": r.get("text") or ""}
+                        for r in self._snapshot_reports(task) if r.get("runId") in numbers][-10:],
             "worktree": None,
         }
         if worktree is not None:
@@ -3795,6 +3841,7 @@ class WorkflowEngine:
                 "findings": [self._finding_dict(f) for f in findings],
                 "questions": [self._question_dict(q, runs_by_id, _question_actionable(q)) for q in questions],
                 "lessons": self._snapshot_lessons(task),
+                "reports": self._snapshot_reports(task),
                 "events": [
                     {"id": e.id, "timestamp": _iso(e.timestamp), "level": e.level, "nodeKey": e.node_key, "message": e.message, "data": e.data}
                     for e in reversed(events)

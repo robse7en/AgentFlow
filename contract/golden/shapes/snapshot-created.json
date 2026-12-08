@@ -135,6 +135,7 @@
   "projectId": "null",
   "projectRelativePath": "str",
   "questions": [],
+  "reports": [],
   "repositoryRoot": "str",
   "requirements": {
     "acceptanceCriteria": "str",

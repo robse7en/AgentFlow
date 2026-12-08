@@ -1,0 +1,11 @@
+{
+  "createdAt": "str",
+  "kind": "str",
+  "nodeKey": "str",
+  "nodeLabel": "str",
+  "role": "str",
+  "runId": "number",
+  "runNumber": "number",
+  "text": "str",
+  "uid": "str"
+}

@@ -135,6 +135,21 @@ pub async fn lesson(
     Ok(Json(app.engine.agent_lesson(&jira_key, &who.role, who.run_id, message).await?))
 }
 
+pub async fn report(
+    State(app): State<Arc<App>>,
+    Path(jira_key): Path<String>,
+    Body422(body): Body422<Map<String, Value>>,
+) -> ApiResult {
+    let who = caller(&body)?;
+    let kind = match body.get("kind") {
+        None => "other",
+        Some(Value::String(kind)) => kind,
+        Some(_) => return Err(invalid("kind", "must be a string")),
+    };
+    let message = text(&body, "message")?;
+    Ok(Json(app.engine.agent_report(&jira_key, &who.role, who.run_id, kind, message).await?))
+}
+
 pub async fn exited(
     State(app): State<Arc<App>>,
     Path(jira_key): Path<String>,

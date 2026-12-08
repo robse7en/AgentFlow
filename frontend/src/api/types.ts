@@ -396,6 +396,20 @@ export interface Lesson {
   path: string | null
 }
 
+/** A problem an agent reported with its task or environment (`flowctl report`). Its text is agent
+ *  output: display it as plain text only. */
+export interface Report {
+  uid: string
+  role: string
+  nodeKey: string
+  nodeLabel: string
+  runId: number
+  runNumber: number
+  kind: 'environment' | 'tool' | 'credential' | 'instructions' | 'other'
+  text: string
+  createdAt: string
+}
+
 export interface LessonDecision {
   lesson: Lesson
   /** `git status --porcelain` of that checkout after approving: the file is saved, not committed. */
@@ -443,6 +457,8 @@ export interface TaskSnapshot extends TaskSummary {
   questions: QuestionDto[]
   /** Absent from older backends. */
   lessons?: Lesson[]
+  /** Absent from older backends. */
+  reports?: Report[]
   events: EventDto[]
   requirements: Record<string, string>
   assessment: Record<string, any> | null

@@ -138,6 +138,13 @@ def cmd_lesson(args: argparse.Namespace) -> None:
     print(f"Lesson proposed for human review ({result['count']} from this run). It does not change this run.")
 
 
+def cmd_report(args: argparse.Namespace) -> None:
+    _require(args)
+    result = _post(args, "report", {"kind": args.kind, "message": args.message})
+    print(f"Problem reported ({result['count']} from this run). It does not change this run: keep working, "
+          "or run flowctl fail if you cannot continue.")
+
+
 def cmd_heartbeat(args: argparse.Namespace) -> None:
     _require(args)
     _post(args, "heartbeat", {"phase": args.phase})
@@ -276,6 +283,12 @@ def build_parser() -> argparse.ArgumentParser:
     _common(p)
     p.add_argument("--message", "-m", required=True, help="One sentence a later agent in your role should know")
     p.set_defaults(func=cmd_lesson)
+
+    p = sub.add_parser("report", help="Report a problem with your task or environment; does not change this run")
+    _common(p)
+    p.add_argument("--kind", default="other", choices=["environment", "tool", "credential", "instructions", "other"])
+    p.add_argument("--message", "-m", required=True, help="What is wrong, in one line")
+    p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("running", help="Questions answered; node is RUNNING again")
     _common(p)

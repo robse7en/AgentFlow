@@ -62,6 +62,8 @@ def test_usage_errors_exit_2(flowctl):
     assert flowctl("complete", "--verdict", "maybe").returncode == 2
     assert flowctl("finding", "--title", "t", "--severity", "huge").returncode == 2
     assert flowctl("lesson").returncode == 2  # --message is required
+    assert flowctl("report").returncode == 2  # --message is required
+    assert flowctl("report", "--kind", "disk", "-m", "x").returncode == 2
 
 
 def test_task_and_agent_are_required(flowctl):
@@ -357,6 +359,24 @@ def test_a_harness_exit_is_retried_automatically_when_enabled(flowctl, launch, r
             "FAILED", "Harness exited (code 3)")
         assert any(e["message"] == "Architect not retried automatically: it has failed 2 times in a row in this "
                    "review round (workflow.maxAutomaticRetries is 1)" for e in snapshot["events"])
+
+
+def test_a_report_is_recorded_and_the_run_carries_on(flowctl, architect, human):
+    env = architect.env()
+    result = flowctl("report", "--kind", "tool", "-m", "pytest exits 0\nwithout running tests", env=env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == ("Problem reported (1 from this run). It does not change this run: keep working, "
+                                     "or run flowctl fail if you cannot continue.")
+    snapshot = human.task(architect.key)
+    [report] = snapshot["reports"]
+    assert (report["role"], report["nodeKey"], report["runId"], report["kind"], report["text"]) == (
+        "architect", "architect", architect.run_id, "tool", "pytest exits 0 without running tests")
+    golden.check_shape("report", report)
+    assert node(snapshot, "architect")["state"] == "RUNNING"  # a report never stops the run
+    assert flowctl("report", "-m", "Defaults to other", env=env).returncode == 0
+    assert human.task(architect.key)["reports"][1]["kind"] == "other"
+    rejected = flowctl("report", "-m", " ", env=env)
+    assert rejected.returncode != 0 and "A report needs text" in rejected.stderr
 
 
 def test_a_lesson_is_proposed_and_a_human_approves_it_into_the_checkout(flowctl, architect, human):

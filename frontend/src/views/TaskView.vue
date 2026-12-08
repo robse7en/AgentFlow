@@ -13,6 +13,7 @@ import RequirementsReview from '@/components/RequirementsReview.vue';
 import QuestionModal from '@/components/QuestionModal.vue';
 import FindingList from '@/components/FindingList.vue';
 import LessonList from '@/components/LessonList.vue';
+import ReportList from '@/components/ReportList.vue';
 import FinalAssessment from '@/components/FinalAssessment.vue';
 import EventLog from '@/components/EventLog.vue';
 import ZellijViewer from '@/components/ZellijViewer.vue';
@@ -58,7 +59,7 @@ const onCanvasSelect = (key: string | null): void => {
     activityPanel.value?.pick(key);
     if (key && tab.value !== 'node' && key !== 'requirements_gate' && key !== 'ready_for_pr') tab.value = 'node';
 };
-const tab = ref<'node' | 'requirements' | 'findings' | 'assessment' | 'lessons' | 'events' | 'legend'>('node');
+const tab = ref<'node' | 'requirements' | 'findings' | 'assessment' | 'lessons' | 'reports' | 'events' | 'legend'>('node');
 const proposedLessons = computed(() => (task.value?.lessons ?? []).filter((lesson) => lesson.status === 'proposed').length);
 const notice = ref<string | null>(null);
 const error = ref<string | null>(null);
@@ -624,6 +625,7 @@ watch(() => route.query.node, (key) => {
                     <button :class="{ active: tab === 'findings' }" @click="tab = 'findings'">Findings <span v-if="findingsCount" class="badge">{{ findingsCount }}</span></button>
                     <button :class="{ active: tab === 'assessment' }" @click="tab = 'assessment'">Assessment</button>
                     <button :class="{ active: tab === 'lessons' }" @click="tab = 'lessons'">Lessons <span v-if="proposedLessons" class="badge">{{ proposedLessons }}</span></button>
+                    <button :class="{ active: tab === 'reports' }" @click="tab = 'reports'">Reports <span v-if="task.reports?.length" class="badge">{{ task.reports.length }}</span></button>
                     <button :class="{ active: tab === 'events' }" @click="tab = 'events'">Events</button>
                     <button :class="{ active: tab === 'legend' }" @click="tab = 'legend'">How to read it</button>
                   </div>
@@ -713,6 +715,7 @@ watch(() => route.query.node, (key) => {
                   <FinalAssessment v-else-if="tab === 'assessment'" :task="task" />
                   <LessonList v-else-if="tab === 'lessons'" :lessons="task.lessons ?? []" :task-key="task.jiraKey"
                     :repository-root="task.repositoryRoot" />
+                  <ReportList v-else-if="tab === 'reports'" :reports="task.reports ?? []" />
                   <EventLog v-else-if="tab === 'events'" :events="task.events" />
                   <ActivityLegend v-else />
               </div>

@@ -216,6 +216,25 @@ a briefing on its own:
 Lessons are single lines of at most 300 characters, shown as plain text. See
 [Lessons proposed by agents](custom-agent-instructions.md#lessons-proposed-by-agents).
 
+## Problems agents report
+
+Agents report problems with their task or its environment with
+`flowctl report --kind <kind> --message "…"`, even when they found a way around them: a file or tool
+the briefing relies on is missing, a credential is rejected, a tool fails without saying why, or the
+instructions contradict each other. The kind is one of `environment`, `tool`, `credential`,
+`instructions` or `other` (the default).
+
+- A report never changes the run or the workflow. The agent keeps working, or uses `flowctl fail`.
+- Reports are kept in the task's `reports.json` and listed in the task's **Reports** tab, newest first.
+  Each one also adds a line to the event log.
+- When a stage is retried, its briefing lists what the unfinished attempts reported, fenced as the
+  agent's own account, so the retry does not hit the same problem blind.
+- A report is one line of at most 500 characters, shown as plain text. A run can send 10 and a task
+  can hold 100.
+
+They are there for you to fix the setup, so later runs don't hit the same problem. They are also
+evidence for a harness audit such as `/claude-api harness-audit`.
+
 ## Repository role instructions
 
 Shared role guidance can be versioned in each target repository's `.agentflow-instructions/`

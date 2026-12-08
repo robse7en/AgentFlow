@@ -374,6 +374,14 @@ class LessonRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class ReportRequest(BaseModel):
+    role: str
+    run_id: int | None = Field(None, alias="runId")
+    kind: str = "other"
+    message: str
+    model_config = ConfigDict(populate_by_name=True)
+
+
 class ExitedRequest(BaseModel):
     role: str
     run_id: int | None = Field(None, alias="runId")

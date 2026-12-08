@@ -899,13 +899,22 @@ impl Engine {
                        "answer": q.answer.clone().unwrap_or_default()})
             })
             .collect();
+        let reports: Vec<Value> = Engine::snapshot_reports(&state.task)
+            .into_iter()
+            .filter_map(|r| {
+                let number = numbers.get(&r.get("runId")?.as_i64()?)?;
+                Some(json!({"runNumber": number, "kind": r.get("kind"),
+                            "text": r.get("text").and_then(Value::as_str).unwrap_or_default()}))
+            })
+            .collect();
+        let reports = reports[reports.len().saturating_sub(10)..].to_vec();
         let mut attempt = json!({
             "unfinishedAttempts": unfinished.len(), "runNumber": latest.run_number,
             "harness": latest.harness, "model": latest.model, "startedAt": attempt_time(Some(&latest.started_at)),
             "endedAt": attempt_time(latest.completed_at.as_ref()), "launched": launched,
             "error": latest.error, "exitCode": latest.exit_code,
             "heartbeat": heartbeat.map(|(at, phase)| json!({"phase": phase, "receivedAt": attempt_time(Some(&at))})),
-            "role": role, "answers": answers, "worktree": null,
+            "role": role, "answers": answers, "reports": reports, "worktree": null,
         });
         if let Some(path) = worktree {
             // Each listing that git cannot produce is null and reported on its own; neither blocks the launch.

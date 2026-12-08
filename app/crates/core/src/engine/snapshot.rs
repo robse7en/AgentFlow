@@ -562,6 +562,7 @@ impl Engine {
             ),
         );
         add("lessons", Value::Array(Engine::snapshot_lessons(task)));
+        add("reports", Value::Array(Engine::snapshot_reports(task)));
         add(
             "events",
             Value::Array(

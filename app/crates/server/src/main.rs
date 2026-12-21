@@ -135,6 +135,7 @@ async fn serve(
         terminals,
         leftover_zellij,
         git: Arc::new(GitService::default()),
+        secrets: agentflow_core::secrets::os_store(),
     })
     .await?;
     let system = app.system.read().unwrap().clone();

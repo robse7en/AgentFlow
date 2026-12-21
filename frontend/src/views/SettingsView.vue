@@ -4,6 +4,7 @@ import { useConfigStore } from '@/stores/config'
 import HarnessStatus from '@/components/HarnessStatus.vue'
 import DirectoryPicker from '@/components/DirectoryPicker.vue'
 import CostSettings from '@/components/CostSettings.vue';
+import JiraSettings from '@/components/JiraSettings.vue'
 
 const store = useConfigStore()
 const message = ref<string | null>(null)
@@ -104,7 +105,7 @@ const roleLabels: Record<string, string> = {
       <div v-if="store.error" class="alert error">{{ store.error }}</div>
       <div v-if="message" class="alert ok">{{ message }}</div>
       <p class="muted small">
-        Edit <code>{{ store.config?.configPath }}</code> by hand, then reload. Invalid configuration is rejected with the validation error.
+        For settings not on this page, edit <code>{{ store.config?.configPath }}</code> by hand, then reload. Invalid configuration is rejected with the validation error.
       </p>
       <p v-if="isDesktop" class="muted small">
         To use a different config.json, choose <strong>Change instance…</strong>. AgentFlow restarts into setup; the current instance's files stay where they are.
@@ -136,6 +137,8 @@ const roleLabels: Record<string, string> = {
         </button>
       </div>
     </div>
+
+    <JiraSettings />
 
     <div class="grid-2">
       <div class="panel" v-if="store.config">

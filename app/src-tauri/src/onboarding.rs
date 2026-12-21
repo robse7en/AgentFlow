@@ -2,6 +2,7 @@
 use agentflow_core::{
     api::auth::token_hex,
     config::{Locations, jira_startup_problem, read_config},
+    secrets::SecretStore,
 };
 use axum::{
     Form, Router,
@@ -140,7 +141,7 @@ async fn save(State(setup): State<Arc<Setup>>, headers: HeaderMap, Form(form): F
 }
 
 async fn launch(setup: &Setup, form: &SetupForm) -> Result<(), super::Error> {
-    let at = choose(&setup.base, form)?;
+    let at = choose(&setup.base, form, agentflow_core::secrets::os_store().as_ref())?;
     let config = read_config(&at.config_path())?;
     if let Some(problem) = jira_startup_problem(&config) {
         return Err(problem.into());
@@ -159,10 +160,10 @@ async fn launch(setup: &Setup, form: &SetupForm) -> Result<(), super::Error> {
 
 /// The instance a submission selects. A new installation ignores the saved selection, so a wrong
 /// choice of existing config.json is never overwritten by setting up afresh.
-fn choose(base: &Locations, form: &SetupForm) -> Result<Locations, super::Error> {
+fn choose(base: &Locations, form: &SetupForm, secrets: &dyn SecretStore) -> Result<Locations, super::Error> {
     match form.mode.as_str() {
         "existing" if form.closed == "yes" => super::instance::existing(base, &form.config_path, &form.base_directory),
-        "new" => super::instance::create(base, form),
+        "new" => super::instance::create(base, form, secrets),
         _ => Err("Choose a setup option and confirm the required checkbox.".into()),
     }
 }
@@ -339,7 +340,7 @@ mod tests {
             repair: "yes".into(),
             ..SetupForm::default()
         };
-        let at = choose(&base, &form).unwrap();
+        let at = choose(&base, &form, &agentflow_core::secrets::NoSecretStore).unwrap();
         assert_eq!(at.config_path(), base.config_path());
         assert!(read_config(&base.config_path()).is_ok());
         assert_eq!(std::fs::read_to_string(&selected).unwrap(), "{}");

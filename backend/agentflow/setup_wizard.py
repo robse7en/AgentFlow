@@ -27,7 +27,7 @@ from pathlib import Path
 import httpx
 from pydantic import ValidationError
 
-from . import doctor, installers
+from . import doctor, installers, secret_store
 from .config import (SLACK_COMMAND_PATTERN, Config, ConfigError, HarnessConfig, JiraConfig, SlackConfig, config_path,
                      default_harnesses, fresh_config)
 from .harnesses.claude import trust_workspace
@@ -309,7 +309,10 @@ def _role_harnesses(agents: dict) -> dict[str, str | None]:
     return found
 
 
-async def jira(io, raw: dict, transport: httpx.BaseTransport | None = None) -> None:
+async def jira(io, raw: dict, transport: httpx.BaseTransport | None = None,
+               saved: secret_store.Credential | None = None) -> None:
+    """`saved` is the credential store's token, offered again for the same site. The token is left in
+    `raw` for save_jira_token to move."""
     io.say("\n4. Jira (optional)")
     section = _section(raw, "jira")
     if not io.confirm("   Configure Jira integration?", bool(section.get("enabled"))):
@@ -331,7 +334,8 @@ async def jira(io, raw: dict, transport: httpx.BaseTransport | None = None) -> N
         else:
             section["email"] = None  # no email = a PAT sent as a Bearer token
         label = "API token (id.atlassian.com > Security > API tokens)" if cloud else "Personal access token"
-        existing = section.get("apiToken")
+        stored = saved.token if saved and saved.site == secret_store.site_origin(url) else None
+        existing = section.get("apiToken") or stored
         token = io.secret(f"   {label}{f' (Enter keeps {_mask(existing)})' if existing else ''}") or existing
         if not token:
             io.say("   A token is required")
@@ -358,6 +362,23 @@ async def jira(io, raw: dict, transport: httpx.BaseTransport | None = None) -> N
     if not cloud:
         io.say("   The official Atlassian MCP is Jira Cloud only: add a Jira MCP to each harness by hand "
                "(docs/installation.md, \"MCP prerequisites\")")
+
+
+def save_jira_token(io, config_file: Path, raw: dict) -> bool:
+    """Move the Jira token from `raw` to the credential store. False when it stays in config.json:
+    this system has no store, or the store refused it (which is reported)."""
+    section = _section(raw, "jira")
+    site = secret_store.site_origin(section.get("baseUrl"))
+    store = secret_store.default()
+    if not (section.get("enabled") and section.get("apiToken") and site and store.available):
+        return False
+    try:
+        store.save(secret_store.jira_entry(config_file), secret_store.Credential(site, section["apiToken"]))
+    except secret_store.SecretError as exc:
+        io.say(f"   [warn] {exc}; the token stays in {config_file.name}")
+        return False
+    section["apiToken"] = None
+    return True
 
 
 async def optional(io, raw: dict) -> None:
@@ -817,7 +838,12 @@ async def run_setup(io, config_file: Path, *, jira_transport: httpx.BaseTranspor
     await prerequisites(io, raw)
     chosen = await harnesses(io, raw)
     roles(io, raw, chosen)
-    await jira(io, raw, jira_transport)
+    try:
+        saved = secret_store.default().load(secret_store.jira_entry(config_file))
+    except secret_store.SecretError as exc:
+        io.say(f"   [warn] {exc}")
+        saved = None
+    await jira(io, raw, jira_transport, saved)
     await optional(io, raw)
 
     io.say("\n6. Save")
@@ -825,12 +851,18 @@ async def run_setup(io, config_file: Path, *, jira_transport: httpx.BaseTranspor
         validate(raw)
     except ConfigError as exc:
         raise SetupAborted(f"The result is not a valid configuration, so nothing was written:\n{exc}") from exc
-    if tracked_by_git(config_file):
+    if not secret_store.default().available and tracked_by_git(config_file):
         io.say(f"   [warn] {config_file} is tracked by git and now holds your Jira token; untrack it")
     if not io.confirm(f"   Write {config_file}?", True):
         raise SetupAborted("Nothing was written")
+    held_token = bool(_section(read_raw(config_file), "jira").get("apiToken"))
+    moved = save_jira_token(io, config_file, raw)
     backup = write_config(config_file, raw)
     io.say(f"   Saved{f' (previous version in {backup.name})' if backup else ''}")
+    if moved:
+        io.say("   The Jira token is in Windows Credential Manager, not in this file")
+        if held_token:
+            io.say(f"   [warn] {backup.name} still holds the previous token; delete it when you no longer need it")
     io.say(f"   Data folder: {validate(raw).data_dir}")
 
     try:

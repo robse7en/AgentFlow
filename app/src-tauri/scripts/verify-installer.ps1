@@ -30,6 +30,8 @@ $names = @('AGENTFLOW_HOME','AGENTFLOW_CONFIG','AGENTFLOW_SKIP_JIRA_CHECK','AGEN
     'AGENTFLOW_SETUP_TEST_ROOT','AGENTFLOW_SETUP_TEST_REPOSITORY','PATH','TEMP','TMP','LOCALAPPDATA')
 $previous = @{}
 foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
+# Where setup keeps the new instance's Jira token (app/crates/core/src/secrets.rs); removed at the end.
+$jiraEntry = 'AgentFlow/Jira/' + (Join-Path $newHome 'config.json').ToLowerInvariant()
 $live = $null
 $script:smokeProcess = $null
 
@@ -131,7 +133,10 @@ try {
     $fresh = Run-Smoke '--setup-smoke-test' 'new-user'
     Assert-True ((Test-Path (Join-Path $newHome 'config.json')) -and (Test-Path (Join-Path $newHome 'agentflow.db'))) 'New setup did not create isolated configuration and database.'
     $newConfig = Get-Content (Join-Path $newHome 'config.json') -Raw | ConvertFrom-Json
-    Assert-True ($newConfig.jira.enabled -and $newConfig.jira.apiToken -eq 'local-smoke-placeholder') 'Jira configuration was not saved.'
+    Assert-True ($newConfig.jira.enabled -and -not $newConfig.jira.apiToken) 'Jira was not saved, or its token was left in config.json.'
+    Assert-True ((cmdkey "/list:$jiraEntry" | Out-String).Contains('https://jira.invalid')) 'The Jira token was not saved to Credential Manager.'
+    # The existing instance below is an older one, with its token still in config.json.
+    $newConfig.jira.apiToken = 'local-smoke-placeholder'
     $newConfig.github.prSync = $false
     $newConfig.app.dataDirectory = 'data'
     $newConfig.app.databasePath = 'data/agentflow.db'
@@ -199,5 +204,6 @@ finally {
         Stop-Process -Id $script:smokeProcess.Id -ErrorAction SilentlyContinue
     }
     if ($live -and -not $live.HasExited) { Stop-Process -Id $live.Id -ErrorAction SilentlyContinue }
+    cmdkey "/delete:$jiraEntry" | Out-Null
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
 }

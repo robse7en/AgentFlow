@@ -13,8 +13,12 @@ impl Engine {
         if !config.missing().is_empty() {
             return Ok(None);
         }
+        self.jira_service_for(config).map(Some)
+    }
+    /// A client for `config`, which need not be the live configuration (Settings tries a connection
+    /// before saving it).
+    pub fn jira_service_for(&self, config: crate::config::JiraConfig) -> Result<JiraService, JiraError> {
         JiraService::with_transport(config, self.jira_transport.read().unwrap_or_else(|p| p.into_inner()).clone())
-            .map(Some)
     }
     pub(crate) async fn sync_jira_context(&self, state: &mut TaskState) {
         if super::lifecycle::is_local_task(&state.task.jira_key) {

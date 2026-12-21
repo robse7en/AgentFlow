@@ -484,6 +484,30 @@ export interface HarnessInfo {
   availableModels: string[]
 }
 
+/** The Jira settings the Settings page edits. The token is never sent, only where it is saved. */
+export interface JiraSettingsInfo {
+  enabled: boolean
+  baseUrl: string | null
+  email: string | null
+  tokenLocation: 'credentialStore' | 'configFile' | null
+  /** False on systems where the token can only be kept in config.json. */
+  credentialStoreAvailable: boolean
+  autoTransitionStatus: string | null
+  autoTransitionFromStatuses: string[]
+  prCreatedTransitionStatus: string | null
+  prCreatedTransitionFromStatuses: string[]
+}
+
+/** `apiToken` null keeps the saved token. */
+export interface JiraConnection {
+  baseUrl: string | null
+  email: string | null
+  apiToken: string | null
+}
+
+export type JiraSettingsPayload = JiraConnection
+  & Omit<JiraSettingsInfo, 'tokenLocation' | 'credentialStoreAvailable'>
+
 export interface SystemConfig {
   configPath: string
   dataDirectory: string
@@ -493,6 +517,7 @@ export interface SystemConfig {
   defaultRepositoryDirectory: string | null
   jiraEnabled: boolean
   jiraBaseUrl: string | null
+  jira: JiraSettingsInfo
   github: { prSync: boolean; pollIntervalSeconds: number; command: string; hosts: string[] }
   platform: string
   python: string

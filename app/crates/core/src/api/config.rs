@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{ApiError, ApiResult, App, Body422};
-use crate::config::{BillingMode, Config, CostControls, Role, jira_startup_problem, load_config};
+use crate::config::{BillingMode, Config, CostControls, Role, jira_startup_problem, load_config_with};
 use crate::harness::HarnessRegistry;
 use crate::paths::py_str;
 use crate::terminal::{Backend, zellij::ZellijService};
@@ -93,7 +93,11 @@ pub fn system_info(app: &App) -> Value {
         })
         .collect();
     let jira = &config.jira;
-    let filled = |value: &Option<String>| value.as_deref().is_some_and(|v| !v.is_empty());
+    let token_location = match jira.token() {
+        None => None,
+        Some(_) if jira.api_token.as_deref().is_some_and(|v| !v.is_empty()) => Some("configFile"),
+        Some(_) => Some("credentialStore"),
+    };
     json!({
         "configPath": py_str(&app.config_file),
         "dataDirectory": py_str(&config.data_dir(at)),
@@ -101,8 +105,17 @@ pub fn system_info(app: &App) -> Value {
         "worktreeDirectory": py_str(&config.worktree_dir(at)),
         "taskDirectory": py_str(&config.task_dir(at)),
         "defaultRepositoryDirectory": config.workspace.default_repository_directory,
-        "jiraEnabled": jira.enabled && filled(&jira.base_url) && filled(&jira.api_token),
+        "jiraEnabled": jira.missing().is_empty(),
         "jiraBaseUrl": jira.base_url,
+        // What the Settings page edits. The token itself is never sent.
+        "jira": {
+            "enabled": jira.enabled, "baseUrl": jira.base_url, "email": jira.email,
+            "tokenLocation": token_location, "credentialStoreAvailable": app.secrets.available(),
+            "autoTransitionStatus": jira.auto_transition_status,
+            "autoTransitionFromStatuses": jira.auto_transition_from_statuses,
+            "prCreatedTransitionStatus": jira.pr_created_transition_status,
+            "prCreatedTransitionFromStatuses": jira.pr_created_transition_from_statuses,
+        },
         "github": config.github,
         "platform": platform(),
         // The UI's Settings page shows this as the backend runtime.
@@ -136,7 +149,8 @@ pub async fn reload(State(app): State<Arc<App>>) -> ApiResult {
     let engine = &app.engine;
     let current = engine.config();
     let at = &engine.locations;
-    let mut new = load_config(&app.config_file, at).map_err(|e| ApiError::new(400, e.to_string()))?;
+    let mut new =
+        load_config_with(&app.config_file, at, app.secrets.as_ref()).map_err(|e| ApiError::new(400, e.to_string()))?;
     let configured_server = app.configured_server.lock().unwrap_or_else(|p| p.into_inner()).clone();
     if let Some(problem) = jira_startup_problem(&new) {
         return Err(ApiError::new(400, problem));
@@ -167,7 +181,7 @@ pub async fn reload(State(app): State<Arc<App>>) -> ApiResult {
 
 // ------------------------------------------------------------------------------ edits
 
-fn read_raw(path: &Path) -> Result<Map<String, Value>, ApiError> {
+pub(super) fn read_raw(path: &Path) -> Result<Map<String, Value>, ApiError> {
     let text = std::fs::read_to_string(path).map_err(|e| ApiError::new(500, format!("Cannot read config: {e}")))?;
     match serde_json::from_str(&text) {
         Ok(Value::Object(raw)) => Ok(raw),
@@ -176,14 +190,14 @@ fn read_raw(path: &Path) -> Result<Map<String, Value>, ApiError> {
 }
 
 /// `raw.setdefault(key, {})`, as an object.
-fn section<'a>(raw: &'a mut Map<String, Value>, key: &str) -> Result<&'a mut Map<String, Value>, ApiError> {
+pub(super) fn section<'a>(raw: &'a mut Map<String, Value>, key: &str) -> Result<&'a mut Map<String, Value>, ApiError> {
     raw.entry(key)
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or_else(|| ApiError::new(500, format!("{key} is not an object")))
 }
 
-fn validated(raw: &Map<String, Value>, status: u16, detail: Option<&str>) -> Result<Config, ApiError> {
+pub(super) fn validated(raw: &Map<String, Value>, status: u16, detail: Option<&str>) -> Result<Config, ApiError> {
     Config::from_value(Value::Object(raw.clone()))
         .map_err(|problems| ApiError::new(status, detail.map_or_else(|| problems.join("\n"), String::from)))
 }
@@ -195,7 +209,7 @@ fn dumped(raw: &Map<String, Value>) -> String {
 
 /// Replace config.json atomically: write a temporary file beside it, then rename it over. A failed
 /// write leaves the previous file as it was (and the temporary file removed).
-fn write_config(path: &Path, raw: &Map<String, Value>) -> Result<(), ApiError> {
+pub(super) fn write_config(path: &Path, raw: &Map<String, Value>) -> Result<(), ApiError> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let temporary = path.with_file_name(format!("{name}.{}.tmp", super::auth::token_hex(4)));
     crate::pyfile::write_text(&temporary, &dumped(raw)).and_then(|()| std::fs::rename(&temporary, path)).map_err(|e| {
@@ -205,7 +219,7 @@ fn write_config(path: &Path, raw: &Map<String, Value>) -> Result<(), ApiError> {
 }
 
 /// Change the live configuration in place, as Python mutated its config object.
-fn update_config(app: &App, change: impl FnOnce(&mut Config)) {
+pub(super) fn update_config(app: &App, change: impl FnOnce(&mut Config)) {
     let mut config = (*app.engine.config()).clone();
     change(&mut config);
     app.engine.set_config(Arc::new(config));

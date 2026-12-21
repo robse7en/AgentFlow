@@ -19,6 +19,20 @@ from ..workflow.budgets import budget_status
 router = APIRouter(prefix="/api", tags=["config"])
 
 
+def _jira_info(state: AppState) -> dict:
+    """What the Settings page edits. The token itself is never sent."""
+    jira = state.config.jira
+    location = "configFile" if jira.api_token else "credentialStore" if jira.token else None
+    return {
+        "enabled": jira.enabled, "baseUrl": jira.base_url, "email": jira.email,
+        "tokenLocation": location, "credentialStoreAvailable": state.secrets.available,
+        "autoTransitionStatus": jira.auto_transition_status,
+        "autoTransitionFromStatuses": jira.auto_transition_from_statuses,
+        "prCreatedTransitionStatus": jira.pr_created_transition_status,
+        "prCreatedTransitionFromStatuses": jira.pr_created_transition_from_statuses,
+    }
+
+
 def system_info(state: AppState) -> dict:
     return {
         "configPath": str(state.config_file),
@@ -27,8 +41,9 @@ def system_info(state: AppState) -> dict:
         "worktreeDirectory": str(state.config.worktree_dir),
         "taskDirectory": str(state.config.task_dir),
         "defaultRepositoryDirectory": state.config.workspace.default_repository_directory,
-        "jiraEnabled": bool(state.config.jira.enabled and state.config.jira.base_url and state.config.jira.api_token),
+        "jiraEnabled": not state.config.jira.missing(),
         "jiraBaseUrl": state.config.jira.base_url,
+        "jira": _jira_info(state),
         "github": state.config.github.model_dump(by_alias=True),
         "platform": sys.platform,
         "python": sys.version.split()[0],
@@ -74,7 +89,7 @@ async def reload_config(state: AppState = Depends(get_state)):
     # Held from reading the file to the swap, so a save cannot land in between and be undone.
     async with state.config_lock:
         try:
-            new_config = load_config(state.config_file)
+            new_config = load_config(state.config_file, state.secrets)
         except ConfigError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         if problem := jira_startup_problem(new_config):

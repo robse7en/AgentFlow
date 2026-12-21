@@ -163,7 +163,7 @@ impl JiraService {
             ("Accept-Encoding".into(), "identity".into()),
         ]);
         if same_origin {
-            let token = self.config.api_token.as_deref().unwrap_or("");
+            let token = self.config.token().unwrap_or("");
             let auth = if let Some(email) = self.config.email.as_deref().filter(|s| !s.is_empty()) {
                 format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{email}:{token}")))
             } else {

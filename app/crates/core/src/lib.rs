@@ -20,6 +20,7 @@ pub mod media;
 pub mod paths;
 pub mod process;
 pub mod pyfile;
+pub mod secrets;
 pub mod terminal;
 pub mod vcs;
 pub mod workspace;

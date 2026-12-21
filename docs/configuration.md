@@ -41,7 +41,7 @@ Override the location with `AGENTFLOW_CONFIG=<file>` or set `AGENTFLOW_HOME=<dir
                  "headlessCols": 200, "headlessRows": 50,                    // Windows: agent pane size
                  "useInDesktop": false },                                    // desktop app: zellij instead of built-in terminals
   "jira":      { "enabled": true, "baseUrl": "https://yourcompany.atlassian.net",
-                 "email": "you@yourcompany.com", "apiToken": "..." },  // email: Jira Cloud only, see the Jira section below
+                 "email": "you@yourcompany.com" },  // the token is kept elsewhere, see the Jira section below
   "github":    { "prSync": true, "pollIntervalSeconds": 120, "command": "gh", "hosts": ["github.com"] },
   "harnesses": { "claude": {...}, "codex": {...}, "copilot": {...}, "my-agent": { "type": "generic-cli", ... } },
   "agents":    { "architect": { "harness": "claude", "model": null, "reasoning": "high" }, "implementer": {...},
@@ -90,10 +90,10 @@ Every node run records the exact harness/model/reasoning it used (`runs/<role>/<
 
 Jira is optional. With `jira.enabled` false (the default), AgentFlow starts normally and you create
 local tasks from a prompt; you can still enter a Jira key by hand and let the Architect read the ticket
-through its Jira MCP. To turn the integration on, `agentflow setup` asks whether to configure Jira,
-writes `jira.enabled`, `jira.baseUrl` and `jira.apiToken`, and checks that they sign in. Once
-`jira.enabled` is true, the backend refuses to start (and *Reload Configuration* refuses a file) until
-`jira.baseUrl` and `jira.apiToken` are set; `start.sh` runs the wizard first in that case. Jira Cloud
+through its Jira MCP. To turn the integration on, open **Settings → Jira**, fill in the site, email and
+token, choose **Test connection**, and save; it applies at once. `agentflow setup` asks for the same
+settings. Once `jira.enabled` is true, the backend refuses to start (and *Reload Configuration* refuses
+a file) until `jira.baseUrl` and a token are set; `start.sh` runs the wizard first in that case. Jira Cloud
 also needs `jira.email`; Server/Data Center uses a personal access token with no email. For
 development and tests only, start with `agentflow --skip-jira-check` (or `AGENTFLOW_SKIP_JIRA_CHECK=1`),
 which also covers `--reload` and config reloads. Startup only checks that the settings are present;
@@ -142,6 +142,29 @@ Jira Cloud uses Basic auth (`email` + an API token from *Jira Settings → Secur
 for Server/Data Center, leave `email` unset and put a Personal Access Token in `apiToken` (sent as a
 Bearer token instead). The token is only ever read by the backend — it is never sent to the browser
 UI or to any harness.
+
+### Where the token is kept
+
+On Windows, Settings, `agentflow setup` and the desktop app's first-run setup keep the token in Windows
+Credential Manager, not in `config.json`. The entry is `AgentFlow/Jira/<path of config.json>`, so each
+instance has its own.
+
+- The token is saved for one site. Changing `jira.baseUrl` to another host, in Settings or by hand, needs
+  a token for that host; the saved one is never sent there.
+- Moving or renaming the folder that holds `config.json`, or using the file on another computer, needs the
+  token entered again. Until then, with Jira enabled, the desktop app opens its setup page instead of
+  starting, and the web version refuses to start and says the token is missing.
+- A `jira.apiToken` in `config.json` still works and is used first. Saving in Settings moves it to
+  Credential Manager. Existing `config.json*.bak` files are not changed and may still hold an old token.
+- To remove the token, delete the entry in Credential Manager (*Windows Credentials → Generic
+  Credentials*). Uninstalling AgentFlow does not remove it.
+- AgentFlow versions that don't have **Settings → Jira** can't read it: put the token back in
+  `jira.apiToken` before going back to one.
+
+This keeps the token out of files, backups and copies of the folder. It does not hide it from other
+programs running as you, and agents run as you.
+
+On macOS and Linux the token stays in `config.json`.
 
 ## GitHub PR sync
 

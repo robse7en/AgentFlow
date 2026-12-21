@@ -12,7 +12,9 @@ import type {
   DirectoryListing,
   FindingCode,
   HarnessInfo,
+  JiraConnection,
   JiraSearchResult,
+  JiraSettingsPayload,
   OpenQuestionDto,
   Project,
   ProjectPayload,
@@ -91,6 +93,9 @@ export const api = {
     request<SystemConfig>('/api/config/default-repository', { method: 'PUT', body: JSON.stringify({ path }) }),
   setExchangeRate: (usdToNzdRate: number) =>
     request<SystemConfig>('/api/config/exchange-rate', { method: 'PUT', body: JSON.stringify({ usdToNzdRate }) }),
+  setJira: (settings: JiraSettingsPayload) =>
+    request<SystemConfig>('/api/config/jira', { method: 'PUT', body: JSON.stringify(settings) }),
+  testJira: (connection: JiraConnection) => post<{ account: string }>('/api/config/jira/test', connection),
   harnesses: () => request<HarnessInfo[]>('/api/harnesses'),
   detectHarnesses: () => post<HarnessInfo[]>('/api/harnesses/detect'),
 

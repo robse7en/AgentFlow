@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '@/api/client'
-import type { HarnessInfo, SystemConfig } from '@/api/types'
+import type { HarnessInfo, JiraSettingsPayload, SystemConfig } from '@/api/types'
 
 export const useConfigStore = defineStore('config', () => {
   const config = ref<SystemConfig | null>(null)
@@ -50,12 +50,16 @@ export const useConfigStore = defineStore('config', () => {
     config.value = await api.setCostControls(controls, billing);
   };
 
+  async function setJira(settings: JiraSettingsPayload) {
+    config.value = await api.setJira(settings)
+  }
+
   const harnesses = computed<HarnessInfo[]>(() => config.value?.harnesses ?? [])
   const usableHarnesses = computed(() => harnesses.value.filter((h) => h.enabled && h.available))
   const harnessByKey = computed(() => (key: string) => harnesses.value.find((h) => h.key === key))
 
   return {
     config, loading, error, harnesses, usableHarnesses, harnessByKey,
-    load, reload, detectHarnesses, setDefaultRepository, setExchangeRate, setCostControls,
+    load, reload, detectHarnesses, setDefaultRepository, setExchangeRate, setCostControls, setJira,
   }
 })

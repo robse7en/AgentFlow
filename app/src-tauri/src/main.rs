@@ -127,6 +127,7 @@ async fn backend(resources: PathBuf, locations: Locations) -> Result<(Desktop, S
         terminals,
         leftover_zellij,
         git: Arc::new(GitService::default()),
+        secrets: agentflow_core::secrets::os_store(),
     })
     .await?;
     *app.configured_server.lock().unwrap_or_else(|p| p.into_inner()) = Some(configured_server);

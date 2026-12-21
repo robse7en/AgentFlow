@@ -102,7 +102,7 @@ class TicketSync:
 
 def build_service(jira_config: JiraConfig) -> "JiraService | None":
     """None when Jira integration isn't configured; callers treat that as a no-op."""
-    if not jira_config.enabled or not jira_config.base_url or not jira_config.api_token:
+    if not jira_config.enabled or not jira_config.base_url or not jira_config.token:
         return None
     return JiraService(jira_config)
 
@@ -111,7 +111,7 @@ class JiraService:
     def __init__(self, config: JiraConfig, transport: httpx.BaseTransport | None = None) -> None:
         self._base_url = (config.base_url or "").rstrip("/")
         self._email = config.email
-        self._token = config.api_token or ""
+        self._token = config.token or ""
         self._config = config
         self._validate_url(self._base_url, initial=True)
         # Injected by tests to fake Jira's responses without real network access.

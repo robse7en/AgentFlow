@@ -43,6 +43,7 @@ pub async fn start(raw: Value) -> Running {
         terminals: Arc::new(agentflow_core::terminal::testing::FakeTerminals::default()),
         leftover_zellij: None,
         git: Arc::new(agentflow_core::vcs::FakeGit::default()),
+        secrets: Arc::new(agentflow_core::secrets::NoSecretStore),
     })
     .await
     .unwrap();

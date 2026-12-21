@@ -13,6 +13,7 @@ pub mod auth;
 pub mod config;
 pub mod fs;
 pub mod instructions;
+pub mod jira_settings;
 pub mod projects;
 pub mod tasks;
 pub mod ui;
@@ -34,6 +35,7 @@ use serde_json::{Value, json};
 
 use crate::diagnostics;
 use crate::engine::{Engine, WorkflowError};
+use crate::secrets::{NoSecretStore, SecretStore};
 
 /// Everything the routes share. The engine owns the configuration and harness registry, which a
 /// reload swaps.
@@ -51,6 +53,8 @@ pub struct App {
     pub chat: Mutex<Option<crate::chat::service::ChatHandle>>,
     /// Desktop pins a loopback port at runtime; reload compares the file against its original server.
     pub configured_server: Mutex<Option<crate::config::ServerConfig>>,
+    /// Holds the Jira token; the Settings page saves to it.
+    pub secrets: Arc<dyn SecretStore>,
 }
 
 /// An error response: `{"detail": ..., "code"?: ...}`.
@@ -77,6 +81,8 @@ pub struct Startup {
     pub leftover_zellij: Option<Arc<dyn crate::terminal::Terminals>>,
     /// The git the engine uses ([`crate::git::GitService`] outside tests).
     pub git: Arc<dyn crate::vcs::Git>,
+    /// See [`App::secrets`] ([`crate::secrets::os_store`] outside tests).
+    pub secrets: Arc<dyn SecretStore>,
 }
 
 /// Where the diagnostic log goes: `.agentflow/logs/agentflow.jsonl` beside config.json.
@@ -90,7 +96,8 @@ pub fn diagnostic_path(config_file: &std::path::Path) -> PathBuf {
 impl App {
     /// Open the database, detect tools and harnesses, and build the engine and the app state.
     pub async fn start(startup: Startup) -> Result<Arc<App>, Box<dyn std::error::Error + Send + Sync>> {
-        let Startup { config, config_file, locations, flowctl, probe_tools, terminals, leftover_zellij, git } = startup;
+        let Startup { config, config_file, locations, flowctl, probe_tools, terminals, leftover_zellij, git, secrets } =
+            startup;
         let diagnostic_path = diagnostic_path(&config_file);
         let db = Arc::new(crate::db::Database::open(&config.database_file(&locations))?);
         db.create_all()?;
@@ -130,14 +137,19 @@ impl App {
             diagnostic_path,
             chat: Mutex::new(chat),
             configured_server: Mutex::new(None),
+            secrets,
         }))
     }
 }
 
 impl App {
     /// App state around an engine built elsewhere (tests drive an engine with fakes through the
-    /// routes this way). Not paired; `system` reports nothing probed.
+    /// routes this way). Not paired; `system` reports nothing probed, and there is no credential store.
     pub fn around(engine: Arc<Engine>, config_file: PathBuf) -> Arc<App> {
+        Self::around_with(engine, config_file, Arc::new(NoSecretStore))
+    }
+
+    pub fn around_with(engine: Arc<Engine>, config_file: PathBuf, secrets: Arc<dyn SecretStore>) -> Arc<App> {
         let data_dir = engine.config().data_dir(&engine.locations);
         Arc::new(App {
             human: Mutex::new(auth::HumanAccess::new(data_dir.join("browser-session"))),
@@ -148,6 +160,7 @@ impl App {
             engine,
             chat: Mutex::new(None),
             configured_server: Mutex::new(None),
+            secrets,
         })
     }
 
@@ -225,6 +238,8 @@ pub fn router_with_ui(app: Arc<App>, dist: Option<PathBuf>) -> Router {
         .route("/api/config/default-repository", put(config::set_default_repository))
         .route("/api/config/exchange-rate", put(config::set_exchange_rate))
         .route("/api/config/cost-controls", put(config::set_cost_controls))
+        .route("/api/config/jira", put(jira_settings::save))
+        .route("/api/config/jira/test", post(jira_settings::test))
         .route("/api/fs/list", get(fs::list_directory))
         .route("/api/harnesses", get(config::list_harnesses))
         .route("/api/harnesses/detect", post(config::detect_harnesses))

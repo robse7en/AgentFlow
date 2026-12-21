@@ -6,7 +6,7 @@ import tomllib
 import httpx
 import pytest
 
-from agentflow import doctor, setup_wizard
+from agentflow import doctor, secret_store, setup_wizard
 from agentflow.config import Config, SlackConfig, read_config
 from agentflow.main import run
 from agentflow.setup_wizard import SetupAborted, run_setup
@@ -162,7 +162,7 @@ async def test_fresh_setup_writes_a_valid_config(tmp_path):
     config = read_config(path)
     assert {config.agents.for_role(role).harness for role in doctor.ROLES} == {"claude"}
     assert config.jira.enabled and config.jira.base_url == "https://x.atlassian.net"
-    assert config.jira.email == "a@b.com" and config.jira.api_token == "token-1234567890"
+    assert config.jira.email == "a@b.com" and config.jira.token == "token-1234567890"
     assert config.harnesses["claude"].billing_mode == "subscription"
     assert config.harnesses["claude"].usage_command[1].endswith("scripts/usage_claude.py")
     assert not config.harnesses["codex"].enabled and not config.harnesses["copilot"].enabled
@@ -242,7 +242,49 @@ async def test_rejected_jira_token_asks_again(tmp_path):
     answers = [*CLAUDE_CLOUD[:10], "", *retry, *CLAUDE_CLOUD[10:]]
     code, io = await _setup(path, *answers, transport=_jira(401, 200))
     assert code == 0 and "rejected" in io.output
-    assert read_config(path).jira.api_token == "token-good-123456"
+    assert read_config(path).jira.token == "token-good-123456"
+
+
+@pytest.mark.asyncio
+async def test_the_jira_token_is_kept_out_of_the_file(tmp_path, secrets):
+    """A token an older setup left in config.json moves out too; its backup is pointed out."""
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"jira": {"enabled": True, "baseUrl": "https://x.atlassian.net", "email": "a@b.com",
+                                         "apiToken": "token-old-123456"}}), encoding="utf-8")
+    _, io = await _setup(path, *CLAUDE_CLOUD[:9], "", *CLAUDE_CLOUD[10:])  # Enter keeps the token
+    assert "token-old-123456" not in path.read_text(encoding="utf-8")
+    assert [saved.token for saved in secrets.entries.values()] == ["token-old-123456"]
+    assert "config.json.bak still holds the previous token" in io.output
+
+
+@pytest.mark.asyncio
+async def test_a_rerun_offers_the_stored_token_and_enter_keeps_it(tmp_path, secrets):
+    path = tmp_path / "config.json"
+    for token in ("token-1234567890", ""):
+        code, _ = await _setup(path, *CLAUDE_CLOUD[:9], token, *CLAUDE_CLOUD[10:])
+        assert code == 0
+        assert read_config(path).jira.token == "token-1234567890"
+        assert "token-1234567890" not in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.asyncio
+async def test_without_a_credential_store_the_token_stays_in_the_file(tmp_path, monkeypatch):
+    """macOS and Linux."""
+    monkeypatch.setattr(secret_store, "default", secret_store.NoSecretStore)
+    path = tmp_path / "config.json"
+    code, _ = await _setup(path, *CLAUDE_CLOUD)
+    assert code == 0 and read_config(path).jira.api_token == "token-1234567890"
+
+
+@pytest.mark.asyncio
+async def test_a_refused_credential_store_keeps_the_token_in_the_file(tmp_path, secrets, monkeypatch):
+    def refuse(*_args):
+        raise secret_store.SecretError("store locked")
+    monkeypatch.setattr(secrets, "save", refuse)
+    path = tmp_path / "config.json"
+    code, io = await _setup(path, *CLAUDE_CLOUD)
+    assert code == 0 and "store locked; the token stays in config.json" in io.output
+    assert read_config(path).jira.api_token == "token-1234567890"
 
 
 @pytest.mark.asyncio

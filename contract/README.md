@@ -56,6 +56,7 @@ the Rust binary when it is built (`cargo build` in `app/`).
 | `test_workflow.py` | discovery with a question → requirements approval → implementation → both reviews → fix iteration (finding responses, prior-finding rulings) → final verification → READY_FOR_PR; the review-iteration cap |
 | `test_workers.py` | bounded parallel workers, queue dispatch, dependency merges, ownership rejection, idempotent completion and integration through local Git |
 | `test_pr_tracking.py` | manual PR-created/merged controls, undo, URL validation and late callbacks |
+| `test_jira_settings.py` | Settings > Jira: test, save and live use of a connection; the token kept out of config.json, responses and logs, and bound to its site; the Credential Manager entry both backends share (uses the real store on Windows and removes its entries); human-only |
 | `test_jira.py` | localhost HTTPS Jira picker, attachment download at creation, architect re-sync, prompted generation and guarded status transition; uses the installed Git OpenSSL on Windows |
 
 ### Golden files (`golden/`)

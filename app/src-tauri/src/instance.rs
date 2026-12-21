@@ -1,5 +1,6 @@
 //! Remember an explicitly selected existing instance without copying its database or secrets.
-use agentflow_core::config::{Config, Locations, find_checkout, fresh_config, read_config};
+use agentflow_core::config::{Config, Locations, find_checkout, fresh_config, read_config, read_config_with};
+use agentflow_core::secrets::{Credential, SecretStore, jira_entry, site_origin};
 use serde::{Deserialize, Serialize};
 use std::{
     io::Write,
@@ -63,13 +64,13 @@ pub fn remember(base: &Locations, at: &Locations) -> Result<()> {
     atomic_write(&base.home.join(SELECTION), &serde_json::to_vec_pretty(&selection)?, false)
 }
 
-pub fn create(base: &Locations, form: &super::onboarding::SetupForm) -> Result<Locations> {
+pub fn create(base: &Locations, form: &super::onboarding::SetupForm, secrets: &dyn SecretStore) -> Result<Locations> {
     let path = base.config_path();
     if path.exists() && form.repair != "yes" {
         return Err("A configuration already exists here. Use the existing instance option to keep it.".into());
     }
     let previous = if path.exists() { Some(std::fs::read(&path)?) } else { None };
-    let mut config = if previous.is_some() { read_config(&path)? } else { fresh_config(base) };
+    let mut config = if previous.is_some() { read_config_with(&path, secrets)? } else { fresh_config(base) };
     if previous.is_none() && base.home_overridden {
         let home = base.home.to_string_lossy();
         config.app.data_directory = home.to_string();
@@ -144,6 +145,7 @@ pub fn create(base: &Locations, form: &super::onboarding::SetupForm) -> Result<L
     // Apply the same validation as a loaded Python or Rust configuration before saving.
     let config = Config::from_value(serde_json::to_value(config)?).map_err(|e| e.join("\n"))?;
     config.validate_references()?;
+    let config = if jira_entered { keep_token_out_of_file(config, &path, secrets)? } else { config };
     if let Some(previous) = previous {
         let backup = path.with_extension(format!("json.{}.bak", agentflow_core::api::auth::token_hex(8)));
         atomic_write(&backup, &previous, true)?;
@@ -156,6 +158,16 @@ pub fn create(base: &Locations, form: &super::onboarding::SetupForm) -> Result<L
         atomic_write(&path, (config.to_json() + "\n").as_bytes(), true)?;
     }
     Ok(base.clone())
+}
+
+/// Move the Jira token just entered to the credential store, where this system has one.
+fn keep_token_out_of_file(mut config: Config, path: &Path, secrets: &dyn SecretStore) -> Result<Config> {
+    let site = config.jira.base_url.as_deref().and_then(site_origin);
+    if let (true, Some(site), Some(token)) = (secrets.available(), site, config.jira.api_token.clone()) {
+        secrets.save(&jira_entry(path), &Credential { site, token })?;
+        config.jira.api_token = None;
+    }
+    Ok(config)
 }
 
 fn atomic_write(path: &Path, bytes: &[u8], new_only: bool) -> Result<()> {

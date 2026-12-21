@@ -1,5 +1,6 @@
 use super::*;
 use agentflow_core::config::{Config, read_config};
+use agentflow_core::secrets::{NoSecretStore, SecretError};
 
 fn base(root: &Path) -> Locations {
     Locations { home: root.join("home"), home_overridden: true, checkout: None, config_override: None }
@@ -66,7 +67,7 @@ fn new_setup_cannot_overwrite_an_existing_configuration_without_consent() {
     std::fs::create_dir_all(&base.home).unwrap();
     std::fs::write(base.config_path(), "original settings").unwrap();
     let form = super::super::onboarding::SetupForm::default();
-    assert!(create(&base, &form).is_err());
+    assert!(create(&base, &form, &NoSecretStore).is_err());
     assert_eq!(std::fs::read_to_string(base.config_path()).unwrap(), "original settings");
 }
 
@@ -87,7 +88,7 @@ fn fresh_setup_needs_no_repository_cli_or_jira() {
         billing: "unknown".into(),
         ..Default::default()
     };
-    let at = create(&base, &form).unwrap();
+    let at = create(&base, &form, &NoSecretStore).unwrap();
     let config = read_config(&at.config_path()).unwrap();
     assert!(!config.jira.enabled);
     assert!(config.workspace.default_repository_directory.is_none());
@@ -104,7 +105,7 @@ fn repair_with_jira(jira: serde_json::Value) -> Config {
         repair: "yes".into(),
         ..Default::default()
     };
-    read_config(&create(&base, &form).unwrap().config_path()).unwrap()
+    read_config(&create(&base, &form, &NoSecretStore).unwrap().config_path()).unwrap()
 }
 
 #[test]
@@ -132,6 +133,71 @@ fn a_jira_token_without_a_url_is_explained() {
         jira_token: "t".into(),
         ..Default::default()
     };
-    assert!(create(&base, &form).unwrap_err().to_string().contains("Jira base URL"));
+    assert!(create(&base, &form, &NoSecretStore).unwrap_err().to_string().contains("Jira base URL"));
+    assert!(!base.config_path().exists());
+}
+
+/// One credential, or a store that refuses to save.
+#[derive(Default)]
+struct Memory {
+    saved: std::sync::Mutex<Option<(String, Credential)>>,
+    refuses: bool,
+}
+
+impl SecretStore for Memory {
+    fn available(&self) -> bool {
+        true
+    }
+    fn load(&self, entry: &str) -> std::result::Result<Option<Credential>, SecretError> {
+        Ok(self.saved.lock().unwrap().clone().filter(|(name, _)| name == entry).map(|(_, credential)| credential))
+    }
+    fn save(&self, entry: &str, credential: &Credential) -> std::result::Result<(), SecretError> {
+        if self.refuses {
+            return Err(SecretError("store locked".into()));
+        }
+        *self.saved.lock().unwrap() = Some((entry.into(), credential.clone()));
+        Ok(())
+    }
+    fn delete(&self, _: &str) -> std::result::Result<(), SecretError> {
+        Ok(())
+    }
+}
+
+fn jira_form(repair: &str, token: &str) -> super::super::onboarding::SetupForm {
+    let entered = !token.is_empty();
+    super::super::onboarding::SetupForm {
+        harness: "claude".into(),
+        billing: "unknown".into(),
+        repair: repair.into(),
+        jira_kind: "cloud".into(),
+        jira_url: if entered { "https://x.atlassian.net/".into() } else { String::new() },
+        jira_email: if entered { "a@b.com".into() } else { String::new() },
+        jira_token: token.into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn an_entered_jira_token_goes_to_the_credential_store_and_survives_a_later_setup() {
+    let temp = tempdir();
+    let base = base(temp.path());
+    let secrets = Memory::default();
+    // The second run leaves the Jira fields blank, which keeps the settings.
+    for form in [jira_form("", "setup-token"), jira_form("yes", "")] {
+        let path = create(&base, &form, &secrets).unwrap().config_path();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("setup-token"));
+        let config = read_config_with(&path, &secrets).unwrap();
+        assert!(config.jira.enabled && config.jira.token() == Some("setup-token"));
+        assert!(agentflow_core::config::jira_startup_problem(&config).is_none());
+    }
+}
+
+#[test]
+fn a_refused_jira_token_stops_setup_instead_of_landing_in_the_file() {
+    let temp = tempdir();
+    let base = base(temp.path());
+    let secrets = Memory { refuses: true, ..Default::default() };
+    let error = create(&base, &jira_form("", "setup-token"), &secrets).unwrap_err();
+    assert!(error.to_string().contains("store locked"));
     assert!(!base.config_path().exists());
 }

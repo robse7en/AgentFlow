@@ -18,12 +18,17 @@ this module owns the file-backed part.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator
+
+from . import secret_store
+
+log = logging.getLogger("agentflow")
 
 ExecutionMode = Literal["manual", "automatic", "approval_required"]
 ReasoningLevel = Literal["low", "medium", "high"]
@@ -217,7 +222,11 @@ class JiraConfig(_Model):
     # Jira Cloud: set both (Basic auth with an API token). Server/Data Center PAT: leave
     # email unset and put the PAT in api_token (sent as a Bearer token instead).
     email: str | None = None
+    # Normally unset: the token is kept in the credential store. One written here by hand is used
+    # first, and is where the token stays on systems without a store.
     api_token: str | None = Field(None, alias="apiToken")
+    # The token read_config found in the credential store. Never written to config.json.
+    _stored_token: str | None = PrivateAttr(None)
     # Unset (default) = feature off. When set, AgentFlow itself transitions the ticket to this
     # status the moment the human clicks Run on the Architect node — separate from `enabled`
     # above so turning on the (read-only) search/attachment integration never silently starts
@@ -231,10 +240,15 @@ class JiraConfig(_Model):
     pr_created_transition_from_statuses: list[str] = Field(
         default_factory=lambda: ["*"], alias="prCreatedTransitionFromStatuses")
 
+    @property
+    def token(self) -> str | None:
+        """The token to sign in with: config.json's own, else the one from the credential store."""
+        return self.api_token or self._stored_token or None
+
     def missing(self) -> list[str]:
         """Settings the integration needs that are unset (Server/Data Center has no email)."""
         return [f"jira.{name}" for name, value in (("enabled", self.enabled), ("baseUrl", self.base_url),
-                                                   ("apiToken", self.api_token)) if not value]
+                                                   ("apiToken", self.token)) if not value]
 
 
 # Node states (a stage needs you) and task statuses (the ticket changed) that may trigger a DM.
@@ -513,8 +527,9 @@ def jira_startup_problem(config: Config) -> str | None:
             f"or for development pass --skip-jira-check (or set {SKIP_JIRA_CHECK}=1).")
 
 
-def read_config(path: Path) -> Config:
-    """Parse and validate an existing config file without touching the filesystem."""
+def read_config(path: Path, secrets: secret_store.SecretStore | None = None) -> Config:
+    """Parse and validate an existing config file, and look up its Jira token in the credential
+    store (this system's by default) when the file has none."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -524,6 +539,13 @@ def read_config(path: Path) -> Config:
     except ValidationError as exc:
         raise ConfigError(f"{path} is invalid:\n{exc}") from exc
     config.validate_references()
+    if not config.jira.token:
+        try:
+            config.jira._stored_token = secret_store.saved_token(
+                secrets or secret_store.default(), path, config.jira.base_url)
+        except secret_store.SecretError as exc:
+            # Counts as no token: with Jira enabled, startup then says it is missing.
+            log.warning("%s", exc)
     return config
 
 
@@ -543,7 +565,7 @@ def fresh_config() -> Config:
     })
 
 
-def load_config(path: Path | None = None) -> Config:
+def load_config(path: Path | None = None, secrets: secret_store.SecretStore | None = None) -> Config:
     """Load and validate configuration, creating a default file on first launch."""
     path = path or config_path()
     if not path.exists():
@@ -552,7 +574,7 @@ def load_config(path: Path | None = None) -> Config:
         path.write_text(config.to_json() + "\n", encoding="utf-8")
         config.validate_references()
     else:
-        config = read_config(path)
+        config = read_config(path, secrets)
     for directory in (config.data_dir, config.worktree_dir, config.task_dir, config.database_file.parent):
         directory.mkdir(parents=True, exist_ok=True)
     return config

@@ -59,6 +59,21 @@
       "version": "str"
     }
   ],
+  "jira": {
+    "autoTransitionFromStatuses": [
+      "str"
+    ],
+    "autoTransitionStatus": "null",
+    "baseUrl": "null",
+    "credentialStoreAvailable": "bool",
+    "email": "null",
+    "enabled": "bool",
+    "prCreatedTransitionFromStatuses": [
+      "str"
+    ],
+    "prCreatedTransitionStatus": "str",
+    "tokenLocation": "null"
+  },
   "jiraBaseUrl": "null",
   "jiraEnabled": "bool",
   "platform": "str",

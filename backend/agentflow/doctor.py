@@ -152,7 +152,7 @@ def _jira_mcp(config: Config) -> list[Check]:
     jira = config.jira
     if not jira.enabled:
         return []
-    if jira.base_url and jira.api_token and not jira.email:
+    if jira.base_url and jira.token and not jira.email:
         return [Check("Jira MCP", "warn", "not checked: the official Atlassian MCP is Jira Cloud only; "
                                           "configure one in each harness by hand")]
     checks = []

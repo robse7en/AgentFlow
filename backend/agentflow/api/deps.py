@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import HTTPException, Request
 
+from .. import secret_store
 from ..config import Config
 from ..database.database import Database
 from ..harnesses.registry import HarnessRegistry
@@ -32,6 +33,8 @@ class AppState:
     # before engine._launch_lock, never while holding it. Reload swaps fields into this object,
     # so the lock outlives reloads; a state build_state returns for a reload is never used whole.
     config_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # Holds the Jira token; the Settings page saves to it.
+    secrets: secret_store.SecretStore = field(default_factory=lambda: secret_store.default())
 
 
 def get_state(request: Request) -> AppState:

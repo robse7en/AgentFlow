@@ -8,6 +8,14 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
+## Unreleased
+
+- **Settings → Jira** edits the Jira site, email, token and the statuses AgentFlow moves tickets to, with
+  a **Test connection** button. Changes apply without a reload or restart.
+- On Windows the Jira token is kept in Windows Credential Manager instead of `config.json`, also by the
+  first-run setup and `agentflow setup`. A token already in `config.json` keeps working, and saving in
+  Settings moves it. A saved token is only used with the site it was saved for. Both backends share it.
+
 ## 1.2.6 - 2026-12-09
 
 Source: the version commit tagged `v1.2.6` on `main`.

@@ -17,6 +17,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::secrets::SecretStore;
+
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct ConfigError(pub String);
@@ -444,8 +446,13 @@ pub struct JiraConfig {
     pub base_url: Option<String>,
     /// Jira Cloud: email + API token (Basic auth). Server/Data Center PAT: no email, PAT in api_token.
     pub email: Option<String>,
+    /// Normally unset: the token is kept in the credential store. One written here by hand is used
+    /// first, and is where the token stays on systems without a store.
     #[serde(alias = "api_token")]
     pub api_token: Option<String>,
+    /// The token [`read_config`] found in the credential store. Never written to config.json.
+    #[serde(skip)]
+    pub stored_token: Option<String>,
     /// Unset = off. When set, AgentFlow moves the ticket to this status when the Architect runs.
     #[serde(alias = "auto_transition_status")]
     pub auto_transition_status: Option<String>,
@@ -475,6 +482,7 @@ impl Default for JiraConfig {
             base_url: None,
             email: None,
             api_token: None,
+            stored_token: None,
             auto_transition_status: None,
             auto_transition_from_statuses: vec!["To Do".into()],
             pr_created_transition_status: Some("In Code Review".into()),
@@ -484,14 +492,24 @@ impl Default for JiraConfig {
 }
 
 impl JiraConfig {
+    /// The token to sign in with: config.json's own, else the one from the credential store.
+    pub fn token(&self) -> Option<&str> {
+        let filled = |value: &Option<String>| value.as_deref().is_some_and(|v| !v.is_empty());
+        [&self.api_token, &self.stored_token].into_iter().find(|v| filled(v))?.as_deref()
+    }
+
     /// Settings the integration needs that are unset (Server/Data Center has no email).
     pub fn missing(&self) -> Vec<&'static str> {
         let set = |value: &Option<String>| value.as_deref().is_some_and(|v| !v.is_empty());
-        [("jira.enabled", self.enabled), ("jira.baseUrl", set(&self.base_url)), ("jira.apiToken", set(&self.api_token))]
-            .into_iter()
-            .filter(|(_, present)| !present)
-            .map(|(name, _)| name)
-            .collect()
+        [
+            ("jira.enabled", self.enabled),
+            ("jira.baseUrl", set(&self.base_url)),
+            ("jira.apiToken", self.token().is_some()),
+        ]
+        .into_iter()
+        .filter(|(_, present)| !present)
+        .map(|(name, _)| name)
+        .collect()
     }
 }
 
@@ -1189,15 +1207,28 @@ pub fn jira_startup_problem(config: &Config) -> Option<String> {
     ))
 }
 
-/// Parse and validate an existing config file without touching the filesystem otherwise.
+/// Parse and validate an existing config file, and look up its Jira token in this system's
+/// credential store when the file has none.
 pub fn read_config(path: &Path) -> Result<Config> {
+    read_config_with(path, crate::secrets::os_store().as_ref())
+}
+
+pub fn read_config_with(path: &Path, secrets: &dyn SecretStore) -> Result<Config> {
     let text =
         std::fs::read_to_string(path).map_err(|e| ConfigError(format!("Cannot read {}: {e}", path.display())))?;
     let raw: Value =
         serde_json::from_str(&text).map_err(|e| ConfigError(format!("{} is not valid JSON: {e}", path.display())))?;
-    let config = Config::from_value(raw)
+    let mut config = Config::from_value(raw)
         .map_err(|problems| ConfigError(format!("{} is invalid:\n{}", path.display(), problems.join("\n"))))?;
     config.validate_references()?;
+    if config.jira.token().is_none() {
+        // An unreadable store counts as no token: with Jira enabled, startup then says it is missing.
+        config.jira.stored_token = crate::secrets::saved_token(secrets, path, config.jira.base_url.as_deref())
+            .unwrap_or_else(|error| {
+                tracing::warn!("{error}");
+                None
+            });
+    }
     Ok(config)
 }
 
@@ -1219,8 +1250,12 @@ pub fn fresh_config(at: &Locations) -> Config {
 /// Load and validate configuration, writing a default file on first launch and creating the data
 /// directories it names.
 pub fn load_config(path: &Path, at: &Locations) -> Result<Config> {
+    load_config_with(path, at, crate::secrets::os_store().as_ref())
+}
+
+pub fn load_config_with(path: &Path, at: &Locations, secrets: &dyn SecretStore) -> Result<Config> {
     let config = if path.exists() {
-        read_config(path)?
+        read_config_with(path, secrets)?
     } else {
         let config = fresh_config(at);
         if let Some(parent) = path.parent() {

@@ -27,6 +27,7 @@ from . import __version__
 from .api import config as config_api
 from .api import harnesses as harnesses_api
 from .api import jira as jira_api
+from .api import jira_settings as jira_settings_api
 from .api import projects as projects_api
 from .api import questions as questions_api
 from .api import instructions as instructions_api
@@ -192,6 +193,7 @@ def create_app(config: Config | None = None, config_file: Path | None = None) ->
     app.include_router(config_api.router)
     app.include_router(harnesses_api.router)
     app.include_router(jira_api.router)
+    app.include_router(jira_settings_api.router)
     app.include_router(projects_api.router)
     app.include_router(questions_api.router)
 

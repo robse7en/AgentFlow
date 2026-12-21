@@ -8,7 +8,9 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
-## Unreleased
+## 1.2.7 - 2026-12-22
+
+Source: the version commit tagged `v1.2.7` on `main`.
 
 - **Settings → Jira** edits the Jira site, email, token and the statuses AgentFlow moves tickets to, with
   a **Test connection** button. Changes apply without a reload or restart.

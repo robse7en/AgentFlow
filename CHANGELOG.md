@@ -8,13 +8,15 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
-## Unreleased
+## 1.2.9 - 2026-12-23
+
+Source: the version commit tagged `v1.2.9` on `main`.
 
 - **Settings → Jira autopilot** (desktop app, off by default) starts tasks for the matching bugs in your current sprint,
   up to two at a time, and approves their requirements when the Architect has no open questions. Final approval stays
   with you. Its agents run on Claude Code without MCP servers, `gh` or `git push`. **Check now** lists what it would
   pick up without starting anything.
-- Rules for repositories and branches go in `jira.autopilot` in `config.json`; versions up to 1.2.7 refuse a file with
+- Rules for repositories and branches go in `jira.autopilot` in `config.json`; versions up to 1.2.8 refuse a file with
   that setting.
 
 ## 1.2.8 - 2026-12-22

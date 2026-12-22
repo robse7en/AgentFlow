@@ -204,7 +204,7 @@ It looks for tickets assigned to you in an open sprint. The rest is set in `conf
 - **No matching rule:** the ticket must name a branch that only one of your projects' repositories has.
 - **Anything unclear** is not started. **Check now** says what is missing.
 
-Epic names come from Jira Cloud's parent field, so on Server/Data Center rules don't match. AgentFlow 1.2.7 and
+Epic names come from Jira Cloud's parent field, so on Server/Data Center rules don't match. AgentFlow 1.2.8 and
 earlier refuse a `config.json` that contains `autopilot`: remove it before going back to one.
 
 ### Where the token is kept

@@ -79,6 +79,7 @@ impl Database {
         self.session(upgrade_tasks_project)?;
         self.session(upgrade_review_findings_end_line)?;
         self.session(upgrade_review_findings_evidence)?;
+        self.session(upgrade_autopilot_tasks_pr)?;
         Ok(())
     }
 
@@ -157,6 +158,19 @@ fn upgrade_tasks_pr_tracking(tx: &Transaction) -> Result<()> {
             ("pr_base_branch", "VARCHAR(255)"),
         ],
     )?;
+    Ok(())
+}
+
+fn upgrade_autopilot_tasks_pr(tx: &Transaction) -> Result<()> {
+    let columns = [("ticket_digest", "VARCHAR(64)"), ("approved_sha", "VARCHAR(64)"), ("pr_ready_at", "DATETIME")];
+    let upgraded = self::columns(tx, "autopilot_tasks")?.iter().any(|c| c == "pr_ready_at");
+    add_missing(tx, "autopilot_tasks", &columns)?;
+    if !upgraded {
+        // Their tickets moved when the pull request was opened, and must not move again.
+        tx.execute_batch(
+            "UPDATE autopilot_tasks SET pr_ready_at = (SELECT pr_created_at FROM tasks WHERE id = task_id)",
+        )?;
+    }
     Ok(())
 }
 

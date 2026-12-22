@@ -8,6 +8,17 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
+## Unreleased
+
+- **Settings → Jira autopilot** has a second switch, off by default: autopilot also gives the final approval and opens a
+  **draft** pull request. New test failures, high risk, open questions and blocking findings still stop it for you.
+  Smaller doubts are listed at the top of the pull request.
+- For autopilot's tasks the ticket now moves when you mark the pull request ready for review, not when it is opened. With
+  several repositories it moves when the last one is ready.
+- Failing tests count as old only when the code reviewer saw each one fail without the change.
+- Slack tells you when a draft is waiting for your review.
+- 1.2.9 refuses a `config.json` that contains `jira.autopilot.draftPullRequests`.
+
 ## 1.2.9 - 2026-12-23
 
 Source: the version commit tagged `v1.2.9` on `main`.

@@ -156,6 +156,9 @@ pub const TABLES: &[(&str, &[&str])] = &[
 	task_id INTEGER NOT NULL,
 	ticket_key VARCHAR(64) NOT NULL,
 	released_at DATETIME,
+	ticket_digest VARCHAR(64),
+	approved_sha VARCHAR(64),
+	pr_ready_at DATETIME,
 	PRIMARY KEY (uid),
 	UNIQUE (task_id),
 	FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE

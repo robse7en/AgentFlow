@@ -112,6 +112,28 @@ def test_upgrade_adds_the_archive_column(tmp_path):
     db.engine.dispose()
 
 
+def test_upgrade_marks_autopilot_pull_requests_that_already_moved_their_ticket(tmp_path):
+    db = Database(tmp_path / "old.db")
+    db.create_all()
+    with db.engine.begin() as connection:
+        for column in ("ticket_digest", "approved_sha", "pr_ready_at"):
+            connection.exec_driver_sql(f"ALTER TABLE autopilot_tasks DROP COLUMN {column}")
+        for number, opened in ((1, "'2026-12-23 00:00:00.000000'"), (2, "NULL")):
+            connection.exec_driver_sql(
+                "INSERT INTO tasks (id, jira_key, repository_path, repository_root, base_branch, branch_name,"
+                " worktree_path, zellij_session_name, task_dir, status, review_iteration, max_review_iterations,"
+                " max_requirements_revisions, pr_sync_paused, pr_created_at, agent_overrides, created_at, updated_at)"
+                f" VALUES ({number}, 'EX-{number}', '/r', '/r', 'main', 'b', '/w', 'z', '/t', 'ACTIVE', 1, 1, 1, 0,"
+                f" {opened}, '{{}}', '2026-12-22 00:00:00.000000', '2026-12-22 00:00:00.000000')")
+            connection.exec_driver_sql(
+                f"INSERT INTO autopilot_tasks (uid, task_id, ticket_key) VALUES ('{number}', {number}, 'EX-{number}')")
+    db.create_all()
+    with db.engine.begin() as connection:
+        ready = connection.exec_driver_sql("SELECT pr_ready_at FROM autopilot_tasks ORDER BY task_id").fetchall()
+    assert [row[0] is not None for row in ready] == [True, False]
+    db.engine.dispose()
+
+
 # spend ledger --------------------------------------------------------------------------------
 
 def test_deleted_runs_still_count_toward_today():

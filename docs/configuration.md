@@ -146,8 +146,9 @@ UI or to any harness.
 ### Jira autopilot (desktop app only)
 
 Autopilot starts tasks for the bugs assigned to you in the current sprint and approves their requirements when the
-Architect has no open questions. **Final approval is always yours**, and you still open the pull request. It is off
-until you turn it on in **Settings → Jira autopilot**, and it only works while the desktop app is open.
+Architect has no open questions. Final approval is yours, and you open the pull request, unless you also turn on
+[draft pull requests](#draft-pull-requests). It is off until you turn it on in **Settings → Jira autopilot**, and it
+only works while the desktop app is open.
 
 **Check now** on the same page is a dry run: it lists the tickets autopilot would pick up, and the repository and
 base branch it would use. It creates no task and changes nothing in Jira.
@@ -167,6 +168,38 @@ What autopilot does:
   **Take over from autopilot** in the task's menu does the same. Turning autopilot off stops all of the above; agents
   already running finish their stage.
 
+#### Draft pull requests
+
+A second switch in **Settings → Jira autopilot**, off by default, lets autopilot finish the task: it gives the final
+approval, pushes the branch and opens a **draft** pull request into the task's base branch. Nobody looks at the change
+before that, so your review of the draft is the first one.
+
+These stop it, and the final approval is yours as usual:
+
+- Failing tests, unless the code reviewer ran every one of them on the base commit and saw it fail there too.
+- Verification commands (`workflow.verificationCommands`) that failed or did not run on the reviewed commit.
+- High overall, security or regression risk, blocking findings, open questions, or an incomplete assessment.
+- Commits made after the review, or requirements that changed after they were approved.
+
+Smaller doubts do not stop it. The pull request lists them first, under **Check first**: failures that are not new, no
+verification commands configured, missing test results, requirements the final check could not confirm, open
+uncertainty, uncommitted files left in the worktree (they are not pushed), and a ticket edited after its plan was
+approved. The rest of the text is the summary, tests, risk, assumptions and plan. It is written by agents and posted as
+you; `@names` in it notify nobody.
+
+- **Your ticket moves when you mark the draft ready for review**, not when the draft appears. If the ticket has tasks in
+  several repositories, it moves when the last of their pull requests is ready. This is `jira.prCreatedTransitionStatus`
+  as for any other task, and it also applies to pull requests you open yourself for autopilot's tasks.
+- With several repositories, each pull request names the others and says which to merge first: the linked ones before the
+  main one. AgentFlow does not enforce that order.
+- It opens a draft once. If that fails, for example because the repository does not allow drafts, the task is handed back
+  to you as **Ready for PR**. It never opens a pull request as ready for review.
+- If you approve a task yourself, or undo **PR Created**, opening its pull request is yours too.
+- It needs [GitHub PR sync](#github-pr-sync), which is how AgentFlow sees that you marked a draft ready, and a `gh` login
+  that may open pull requests.
+
+#### What its agents can reach
+
 Nobody checks a ticket before its agents run, so they work with less access, for as long as the task exists:
 
 - They run without any MCP servers, so not Jira, Confluence, GitHub or Slack, and can't start cloud agents that
@@ -183,6 +216,7 @@ It looks for tickets assigned to you in an open sprint. The rest is set in `conf
 ```json
 "autopilot": {
   "enabled": false,
+  "draftPullRequests": false,
   "statuses": ["To Do"],
   "issueTypes": ["Bug"],
   "skipLabel": "no-agentflow",
@@ -205,7 +239,8 @@ It looks for tickets assigned to you in an open sprint. The rest is set in `conf
 - **Anything unclear** is not started. **Check now** says what is missing.
 
 Epic names come from Jira Cloud's parent field, so on Server/Data Center rules don't match. AgentFlow 1.2.8 and
-earlier refuse a `config.json` that contains `autopilot`: remove it before going back to one.
+earlier refuse a `config.json` that contains `autopilot`, and 1.2.9 refuses `draftPullRequests` in it: remove it before
+going back to one.
 
 ### Where the token is kept
 
@@ -257,7 +292,7 @@ than one PR, the newest open one wins, then the newest merged one.
 **Polling, not webhooks.** AgentFlow listens on loopback only, so GitHub can't send it webhooks. It asks
 GitHub instead, so a new PR or merge shows up within one poll interval (about 2 minutes by default; 30
 seconds at the minimum). Changes to the `github` settings take effect on *Reload Configuration*, with no
-restart. AgentFlow only reads from GitHub. It never pushes, opens, comments on or merges PRs.
+restart. PR sync only reads from GitHub. It never pushes, opens, comments on or merges PRs.
 
 **How to tell it worked.** The task's event log shows *Detected the pull request on GitHub* or
 *Detected the pull request merge on GitHub*, and the status message reads *Merged on GitHub…* rather

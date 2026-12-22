@@ -68,6 +68,7 @@
     "prCreatedTransitionFromStatuses": ["*"],
     "autopilot": {
       "enabled": false,
+      "draftPullRequests": false,
       "statuses": ["To Do"],
       "issueTypes": ["Bug"],
       "skipLabel": "no-agentflow",

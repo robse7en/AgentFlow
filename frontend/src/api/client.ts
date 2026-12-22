@@ -102,8 +102,8 @@ export const api = {
   detectHarnesses: () => post<HarnessInfo[]>('/api/harnesses/detect'),
 
   autopilotStatus: () => request<AutopilotStatus>('/api/jira/autopilot'),
-  setAutopilot: (enabled: boolean) =>
-    request<AutopilotStatus>('/api/jira/autopilot', { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  setAutopilot: (change: Partial<Pick<AutopilotStatus, 'enabled' | 'draftPullRequests'>>) =>
+    request<AutopilotStatus>('/api/jira/autopilot', { method: 'PUT', body: JSON.stringify(change) }),
   forgetAutopilotTicket: (key: string) =>
     request<AutopilotStatus>(`/api/jira/autopilot/tickets/${encodeURIComponent(key)}`, { method: 'DELETE' }),
   releaseAutopilot: (key: string) => post<TaskSnapshot>(`/api/tasks/${encodeURIComponent(key)}/autopilot/release`),

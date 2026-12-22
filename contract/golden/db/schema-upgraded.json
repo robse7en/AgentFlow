@@ -337,6 +337,27 @@
         "notnull": false,
         "default": null,
         "pk": 0
+      },
+      {
+        "name": "ticket_digest",
+        "type": "VARCHAR(64)",
+        "notnull": false,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "approved_sha",
+        "type": "VARCHAR(64)",
+        "notnull": false,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "pr_ready_at",
+        "type": "DATETIME",
+        "notnull": false,
+        "default": null,
+        "pk": 0
       }
     ],
     "indexes": {

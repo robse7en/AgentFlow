@@ -366,5 +366,11 @@ row! {
         ticket_key: String,
         /// Set when the task's approvals went back to the human; its agents stay restricted.
         released_at: Option<DbTime>,
+        /// The ticket's text when its plan was approved, to notice a later edit.
+        ticket_digest: Option<String>,
+        /// The checkpoint autopilot approved and opens the draft PR for.
+        approved_sha: Option<String>,
+        /// When its PR was first seen marked ready for review.
+        pr_ready_at: Option<DbTime>,
     }
 }

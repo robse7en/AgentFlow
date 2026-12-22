@@ -406,7 +406,7 @@ async fn test_questions_wait_for_a_person_and_answering_them_lets_it_continue() 
 }
 
 #[tokio::test]
-async fn test_final_approval_stays_with_the_person() {
+async fn test_final_approval_stays_with_the_person_by_default() {
     let rig = rig(&["EX-1"]).await;
     rig.round().await;
     rig.discover("EX-1", no_questions()).await;
@@ -522,7 +522,8 @@ async fn test_a_second_repository_gets_its_own_task_for_the_same_ticket() {
     let sql = "UPDATE tasks SET status = 'READY_FOR_PR' WHERE jira_key = 'EX-1-SHARED-API'";
     rig.h.engine.db.session(|tx| tx.execute(sql, [])).unwrap();
     rig.h.engine.mark_pr_created("EX-1-SHARED-API", "https://github.com/acme/api/pull/7").await.unwrap();
-    assert!(!rig.jira.urls("/issue/EX-1/transitions").is_empty());
+    // The ticket moves once both are ready; `engine_autopilot_pr` covers that.
+    assert!(rig.jira.urls("/transitions").is_empty());
     assert!(rig.jira.urls("SHARED-API").is_empty(), "{:?}", rig.jira.urls("SHARED-API"));
 }
 
@@ -633,7 +634,7 @@ async fn test_nobody_is_asked_for_what_autopilot_is_about_to_do() {
 
     // Only the desktop app runs the loop. Without it nobody would approve, so the person is asked.
     let snapshot = rig.h.engine.snapshot("EX-1").unwrap();
-    assert_eq!(snapshot["autopilot"], json!({"ticketKey": "EX-1", "active": true, "handles": []}));
+    assert_eq!(snapshot["autopilot"], json!({"ticketKey": "EX-1", "active": true, "handles": [], "draftPr": false}));
     assert_eq!(notices(&snapshot, &notify, false).len(), 1);
 
     let mut handled = snapshot.clone();

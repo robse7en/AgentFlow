@@ -474,6 +474,9 @@ pub struct JiraConfig {
 pub struct JiraAutopilotConfig {
     /// Start tasks for matching tickets while the desktop app is open.
     pub enabled: bool,
+    /// Also give the final approval when nothing serious stands in the way, and open a draft PR.
+    #[serde(alias = "draft_pull_requests")]
+    pub draft_pull_requests: bool,
     pub statuses: Vec<String>,
     #[serde(alias = "issue_types")]
     pub issue_types: Vec<String>,
@@ -488,6 +491,7 @@ impl Default for JiraAutopilotConfig {
     fn default() -> Self {
         JiraAutopilotConfig {
             enabled: false,
+            draft_pull_requests: false,
             statuses: vec!["To Do".into()],
             issue_types: vec!["Bug".into()],
             skip_label: Some("no-agentflow".into()),

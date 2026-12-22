@@ -513,7 +513,7 @@ watch(() => route.query.node, (key) => {
           <span class="status-pill" :class="nextStep ? 'attention' : statusTone(task.status)"><i class="pulse-dot" />{{ phaseLabel(task) }}</span>
           <span v-if="leftover" class="status-pill attention" :title="`Merged, but ${leftover} still on disk. Use Clean up worktree to remove it.`">Not cleaned up</span>
           <span v-if="task.archivedAt" class="status-pill">Archived</span>
-          <span v-if="task.autopilot?.active" class="status-pill" title="Started by Jira autopilot, which approves the requirements when the Architect has no open questions. Final approval is yours.">Autopilot</span>
+          <span v-if="task.autopilot?.active" class="status-pill" title="Started by Jira autopilot, which gives the approvals you allowed it in Settings. It leaves the rest to you.">Autopilot</span>
           <button type="button" class="project-chip" :title="'Move to another project'" @click="movingProject = true">
             <i v-if="taskProject" class="project-dot" :style="{ '--dot': projectColor(taskProject.color) }" aria-hidden="true" />
             <i v-else class="project-dot none" aria-hidden="true" />

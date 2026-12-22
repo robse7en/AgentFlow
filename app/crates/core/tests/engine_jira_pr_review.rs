@@ -137,6 +137,7 @@ fn pr(state: &str) -> PullRequest {
         merged_at: (state == "MERGED").then(DbTime::now),
         head_sha: Some(engine_support::SHA.into()),
         base_branch: Some("main".into()),
+        is_draft: false,
     }
 }
 #[tokio::test]

@@ -2,7 +2,7 @@
 use super::lifecycle::git_error;
 use super::store::TaskState;
 use super::{Engine, WorkflowError};
-use crate::db::{DbTime, TaskRow};
+use crate::db::{AutopilotTaskRow, DbTime, TaskRow, table};
 use crate::github::{PullRequest, compare_url, is_pr_url, repo_from_remote};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -38,7 +38,10 @@ impl Engine {
         state.log("Human marked the pull request as created", None, "info", Some(json!({"prUrl":url})));
         self.db.session(|tx| state.flush(tx))?;
         drop(held);
-        self.transition_jira_for_pr(key).await;
+        match self.autopilot_task(state.task.id)? {
+            Some(marker) => self.recorded_by_hand(key, &marker, &url).await?,
+            None => self.transition_jira_for_pr(key).await,
+        }
         self.publish(key)
     }
     pub async fn revert_pr_created(&self, key: &str) -> Result<Value, WorkflowError> {
@@ -60,6 +63,12 @@ impl Engine {
             Some(format!("Ready for PR. Push branch {} and open the pull request.{pause}", state.task.branch_name));
         state.log("Human reverted the PR-created status", None, "warning", None);
         self.db.session(|tx| state.flush(tx))?;
+        // The pull request is theirs from here on; autopilot must not open or find it again.
+        self.update_autopilot_task(state.task.id, |marker| {
+            marker.released_at = marker.released_at.or_else(|| Some(DbTime::now()));
+            marker.approved_sha = None;
+            marker.pr_ready_at = None;
+        })?;
         drop(held);
         self.publish(key)
     }
@@ -123,7 +132,12 @@ impl Engine {
             (t.status.clone(), t.status_message.clone(), t.merged_head_sha.clone(), t.pr_base_branch.clone())
         };
         let before = tracked(&state.task);
-        let open = format!("PR created: {}. It is marked Merged when GitHub shows it merged.", pr.url);
+        let autopilot = self.autopilot_task(state.task.id)?;
+        let open = if autopilot.is_some() && pr.is_draft {
+            format!("Draft PR opened: {}. Review it, then mark it ready for review on GitHub.", pr.url)
+        } else {
+            format!("PR created: {}. It is marked Merged when GitHub shows it merged.", pr.url)
+        };
         let closed = format!(
             "PR closed on GitHub without merging: {}. Reopen it, or undo PR Created and mark the replacement PR.",
             pr.url
@@ -157,7 +171,7 @@ impl Engine {
                     Some(json!({"prUrl":pr.url})),
                 );
             } else if pr.state == "OPEN" && state.task.status_message.as_ref() == Some(&closed) {
-                state.task.status_message = Some(open);
+                state.task.status_message = Some(open.clone());
                 state.log("The pull request was reopened on GitHub", None, "info", Some(json!({"prUrl":pr.url})));
             }
         }
@@ -191,14 +205,31 @@ impl Engine {
                 state.log(message, None, "warning", Some(json!({"prUrl":pr.url,"prBaseBranch":target})));
             }
         }
-        if tracked(&state.task) == before {
+        // An autopilot task's ticket moves when the person marks its draft ready, not when it appears.
+        let ready = autopilot.as_ref().filter(|marker| {
+            let open = state.task.status == "PR_CREATED" && pr.state == "OPEN" || state.task.status == "MERGED";
+            marker.pr_ready_at.is_none() && recorded && open && !pr.is_draft
+        });
+        if ready.is_some() && before.0 == "PR_CREATED" && state.task.status == "PR_CREATED" {
+            state.task.status_message = Some(open);
+            state.log("The pull request is ready for review", None, "info", Some(json!({"prUrl":pr.url})));
+        }
+        if tracked(&state.task) == before && ready.is_none() {
             return Ok(None);
         }
         // Not when the PR was found already merged: that ticket is past code review.
         let opened = before.0 == "READY_FOR_PR" && state.task.status == "PR_CREATED";
-        self.db.session(|tx| state.flush(tx))?;
+        self.db.session(|tx| -> rusqlite::Result<()> {
+            if let Some(marker) = ready {
+                let seen = AutopilotTaskRow { pr_ready_at: Some(DbTime::now()), ..marker.clone() };
+                table::update(tx, marker, &seen)?;
+            }
+            state.flush(tx)
+        })?;
         drop(held);
-        if opened {
+        if let Some(marker) = ready {
+            self.move_ticket_when_ready(key, &marker.ticket_key).await?;
+        } else if opened && autopilot.is_none() {
             self.transition_jira_for_pr(key).await;
         }
         Ok(Some(self.publish(key)?))
@@ -213,6 +244,25 @@ impl Engine {
                 task.status
             )));
         }
+        let repo = self.reviewed_branch_repo(&task).await?;
+        self.push_reviewed_branch(&task).await?;
+        let url = compare_url(&repo, &task.base_branch, &task.branch_name);
+        let lock = self.lock(key);
+        let held = lock.lock().await;
+        let mut state = self.db.session(|tx| TaskState::load(tx, key))?;
+        state.log(
+            format!("Pushed {} to origin to open a pull request into {}", task.branch_name, task.base_branch),
+            None,
+            "info",
+            Some(json!({"compareUrl":url})),
+        );
+        self.db.session(|tx| state.flush(tx))?;
+        drop(held);
+        Ok(json!({"url": url, "task": self.publish(key)?}))
+    }
+    /// The GitHub repository the reviewed branch goes to, refused unless the branch is still at the
+    /// reviewed checkpoint.
+    pub(super) async fn reviewed_branch_repo(&self, task: &TaskRow) -> Result<String, WorkflowError> {
         let root = Path::new(&task.repository_root);
         let remote = self.git.remote_url(root, "origin").await.map_err(|e| git_error(e, 409))?;
         let Some(repo) = remote.and_then(|r| repo_from_remote(&r, &self.config().github.hosts)) else {
@@ -229,22 +279,12 @@ impl Engine {
                 task.branch_name
             )));
         }
+        Ok(repo)
+    }
+    pub(super) async fn push_reviewed_branch(&self, task: &TaskRow) -> Result<(), WorkflowError> {
         let worktree = Path::new(&task.worktree_path);
-        let cwd = if worktree.is_dir() { worktree } else { root };
-        self.git.push_branch(cwd, &task.branch_name).await.map_err(|e| git_error(e, 502))?;
-        let url = compare_url(&repo, &task.base_branch, &task.branch_name);
-        let lock = self.lock(key);
-        let held = lock.lock().await;
-        let mut state = self.db.session(|tx| TaskState::load(tx, key))?;
-        state.log(
-            format!("Pushed {} to origin to open a pull request into {}", task.branch_name, task.base_branch),
-            None,
-            "info",
-            Some(json!({"compareUrl":url})),
-        );
-        self.db.session(|tx| state.flush(tx))?;
-        drop(held);
-        Ok(json!({"url": url, "task": self.publish(key)?}))
+        let cwd = if worktree.is_dir() { worktree } else { Path::new(&task.repository_root) };
+        self.git.push_branch(cwd, &task.branch_name).await.map_err(|e| git_error(e, 502))
     }
     /// Point the recorded PR at the branch the task started from (`gh pr edit --base`).
     pub async fn retarget_pr(&self, key: &str) -> Result<Value, WorkflowError> {

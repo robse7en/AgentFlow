@@ -2,7 +2,7 @@
 //! `_task_summary`, `_final_blockers` and `resolve_agent_config`. Keys and their order follow the
 //! Python dicts (contract/golden/shapes checks the shapes).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -228,7 +228,17 @@ impl Engine {
         let loaded = self.load_snapshot(key)?;
         let documents =
             workspace(&loaded.state.task).requirement_files().map_err(|e| WorkflowError::new(e.to_string(), 500))?;
-        Ok(final_blockers(&loaded.state.task, &loaded, &documents))
+        Ok(texts(final_blockers(&loaded.state.task, &loaded, &documents)))
+    }
+
+    /// [`Self::current_final_blockers`] with how serious each one is, and the failing tests the
+    /// reviewer saw fail without the change too.
+    pub(super) fn final_check(&self, key: &str) -> Result<(Vec<Blocker>, Vec<BaseFailure>), WorkflowError> {
+        let loaded = self.load_snapshot(key)?;
+        let task = &loaded.state.task;
+        let documents = workspace(task).requirement_files().map_err(|e| WorkflowError::new(e.to_string(), 500))?;
+        let known = base_failures(task, &latest_runs(&loaded)).unwrap_or_default();
+        Ok((final_blockers(task, &loaded, &documents), known))
     }
 
     fn load_snapshot(&self, jira_key: &str) -> Result<Loaded, WorkflowError> {
@@ -483,7 +493,7 @@ impl Engine {
         let spending = loaded.spending.spending();
         let item_refs: Vec<&ImplementationWorkItemRow> = loaded.items.iter().collect();
         let (worktree_exists, worker_count) = worktree_state(task, &item_refs);
-        let blockers = final_blockers(task, &loaded, &requirements);
+        let blockers = texts(final_blockers(task, &loaded, &requirements));
         let has_orchestrator = nodes.iter().any(|n| n.key == spec::ORCHESTRATOR);
         let mut edges: Vec<Value> = spec::EDGES
             .iter()
@@ -737,37 +747,100 @@ pub fn finding_dict(f: &ReviewFindingRow) -> Value {
     })
 }
 
-/// What stands between the task and Ready for PR (`_final_blockers`).
-fn final_blockers(task: &TaskRow, loaded: &Loaded, documents: &indexmap::IndexMap<String, String>) -> Vec<String> {
-    let mut blockers = Vec::new();
-    if let Err(problem) = rules::check_requirements(loaded.approval.as_ref(), documents) {
-        blockers.push(problem);
+/// One thing that stands between the task and Ready for PR. A person can override any of them; Jira
+/// autopilot passes only the `soft` ones, and lists them in the pull request.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Blocker {
+    pub text: String,
+    pub soft: bool,
+}
+
+impl Blocker {
+    pub fn hard(text: impl Into<String>) -> Self {
+        Blocker { text: text.into(), soft: false }
     }
-    let key_of = |run: &NodeRunRow| loaded.state.nodes.iter().find(|n| n.id == run.node_id).map(|n| n.key.clone());
-    let mut latest: HashMap<String, &NodeRunRow> = HashMap::new();
+
+    pub fn soft(text: impl Into<String>) -> Self {
+        Blocker { text: text.into(), soft: true }
+    }
+}
+
+pub(super) fn texts(blockers: Vec<Blocker>) -> Vec<String> {
+    blockers.into_iter().map(|blocker| blocker.text).collect()
+}
+
+/// A failing test the code reviewer also saw fail without the change.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct BaseFailure {
+    pub test: String,
+    pub evidence: String,
+}
+
+/// Each stage's newest run.
+fn latest_runs(loaded: &Loaded) -> HashMap<String, &NodeRunRow> {
+    let mut latest = HashMap::new();
     for run in &loaded.runs {
-        if let Some(key) = key_of(run) {
-            latest.insert(key, run);
+        if let Some(node) = loaded.state.nodes.iter().find(|n| n.id == run.node_id) {
+            latest.insert(node.key.clone(), run);
         }
     }
+    latest
+}
+
+/// The implementer's failing tests, when it named every one and the review of this checkpoint shows
+/// each failing on the base commit too. Only autopilot's briefings ask for either list.
+fn base_failures(task: &TaskRow, latest: &HashMap<String, &NodeRunRow>) -> Option<Vec<BaseFailure>> {
+    let tests = latest.get(spec::IMPLEMENTER)?.result.0.get("tests")?;
+    let named: BTreeSet<&str> =
+        tests.get("failures")?.as_array()?.iter().map(|t| t.as_str().map(str::trim)).collect::<Option<_>>()?;
+    if named.is_empty() || named.contains("") || tests.get("failed")?.as_u64()? != named.len() as u64 {
+        return None;
+    }
+    let review = latest.get(spec::CODE_REVIEW)?;
+    if review.state != NodeState::Completed.as_str() || review.expected_sha != task.current_sha {
+        return None;
+    }
+    let seen = review.result.0.get("baseFailures")?.as_array()?;
+    let of = |entry: &Value, key: &str| entry.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    named
+        .into_iter()
+        .map(|test| {
+            let entry = seen.iter().find(|entry| of(entry, "test") == test)?;
+            Some(BaseFailure { test: test.into(), evidence: of(entry, "evidence") }).filter(|f| !f.evidence.is_empty())
+        })
+        .collect()
+}
+
+/// What stands between the task and Ready for PR (`_final_blockers`).
+fn final_blockers(task: &TaskRow, loaded: &Loaded, documents: &indexmap::IndexMap<String, String>) -> Vec<Blocker> {
+    let mut blockers = Vec::new();
+    if let Err(problem) = rules::check_requirements(loaded.approval.as_ref(), documents) {
+        blockers.push(Blocker::hard(problem));
+    }
+    let latest = latest_runs(loaded);
     let implementation = latest.get(spec::IMPLEMENTER);
     let verification = implementation
         .and_then(|run| loaded.spending.evidence.iter().find(|e| e.run_id == run.id))
         .map(|e| &e.verification.0)
         .filter(|v| !v.is_null());
-    let verified = verification.is_some_and(|v| {
-        v.get("sha").and_then(Value::as_str) == task.current_sha.as_deref() && truthy(v.get("passed"))
-    });
-    if !verified {
-        blockers.push("Independent checkpoint verification is missing or failed".into());
+    let verification = verification.filter(|v| v.get("sha").and_then(Value::as_str) == task.current_sha.as_deref());
+    if !verification.is_some_and(|v| truthy(v.get("passed"))) {
+        // No commands are configured, as opposed to commands that failed or never ran.
+        let none = verification.and_then(|v| v.get("commands")?.as_array()).is_some_and(Vec::is_empty);
+        let text = "Independent checkpoint verification is missing or failed".into();
+        blockers.push(Blocker { text, soft: none });
     }
     let tests = implementation.and_then(|run| run.result.0.get("tests")).filter(|t| truthy(Some(t)));
     match tests {
-        None => blockers.push("Test results are unverified".into()),
+        None => blockers.push(Blocker::soft("Test results are unverified")),
         Some(tests) => match tests.get("failed").filter(|f| !f.is_null()) {
-            None => blockers.push("Test results are unverified".into()),
-            Some(failed) if failed.as_f64().unwrap_or(0.0) > 0.0 => blockers.push("Tests failed".into()),
-            Some(_) if !truthy(tests.get("executed")) => blockers.push("No executed tests were reported".into()),
+            None => blockers.push(Blocker::soft("Test results are unverified")),
+            Some(failed) if failed.as_f64().unwrap_or(0.0) > 0.0 => {
+                blockers.push(Blocker { text: "Tests failed".into(), soft: base_failures(task, &latest).is_some() })
+            }
+            Some(_) if !truthy(tests.get("executed")) => {
+                blockers.push(Blocker::soft("No executed tests were reported"))
+            }
             Some(_) => {}
         },
     }
@@ -782,34 +855,34 @@ fn final_blockers(task: &TaskRow, loaded: &Loaded, documents: &indexmap::IndexMa
         Some(other) => other.to_string(),
     };
     if field("requirementsVerified") != Some(&Value::Bool(true)) {
-        blockers.push("Requirements are unverified".into());
+        blockers.push(Blocker::soft("Requirements are unverified"));
     }
     if text("taskSummary").trim().is_empty() || text("testsPerformed").trim().is_empty() {
-        blockers.push("Assessment evidence is incomplete".into());
+        blockers.push(Blocker::hard("Assessment evidence is incomplete"));
     }
     for (key, label) in [("overallRisk", "Overall"), ("securityRisk", "Security"), ("regressionRisk", "Regression")] {
         if text(key).trim().to_uppercase().starts_with("HIGH") {
-            blockers.push(format!("{label} risk is high"));
+            blockers.push(Blocker::hard(format!("{label} risk is high")));
         }
     }
     let unanswered = loaded.questions.iter().any(|q| !q.answered);
     let discovery_open = latest.get(spec::ARCHITECT).is_some_and(|run| truthy(run.result.0.get("openQuestions")));
     if unanswered || discovery_open {
-        blockers.push("Questions remain unanswered".into());
+        blockers.push(Blocker::hard("Questions remain unanswered"));
     }
     if truthy(field("outstandingUncertainty")) {
-        blockers.push("Assessment contains outstanding uncertainty".into());
+        blockers.push(Blocker::soft("Assessment contains outstanding uncertainty"));
     }
     for key in [spec::CODE_REVIEW, spec::SECURITY_REVIEW] {
         let reviewed = latest.get(key).is_some_and(|review| {
             review.state == NodeState::Completed.as_str() && review.expected_sha == task.current_sha
         });
         if !reviewed {
-            blockers.push(format!("{key}: current checkpoint has not been reviewed"));
+            blockers.push(Blocker::hard(format!("{key}: current checkpoint has not been reviewed")));
         }
     }
     if loaded.findings.iter().any(|f| f.iteration == task.review_iteration && f.blocking) {
-        blockers.push("Blocking review findings remain".into());
+        blockers.push(Blocker::hard("Blocking review findings remain"));
     }
     blockers
 }

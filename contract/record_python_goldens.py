@@ -59,7 +59,7 @@ CONFIG_CASES: list[tuple[str, object]] = [
                         "commands": [["npm", "ci"], ["dotnet", "restore"]], "timeoutSeconds": 600},
         "~/other": {}}}}),
     ("automatic-retries", {"workflow": {"maxAutomaticRetries": 3}}),
-    ("jira-autopilot", {"jira": {"autopilot": {
+    ("jira-autopilot", {"jira": {"autopilot": {"draftPullRequests": True,
         "statuses": ["To Do", "Ready"], "issueTypes": ["Bug", "Task"], "skipLabel": None,
         "rules": [{"epic": "Billing", "projects": ["billing", "shared-api"], "baseBranch": "release/next"},
                   {"epic": "Accounts", "projects": ["accounts"]}]}}}),
@@ -171,6 +171,10 @@ CREATE TABLE review_findings (id INTEGER NOT NULL PRIMARY KEY, task_id INTEGER N
 CREATE TABLE run_evidence (uid VARCHAR(36) NOT NULL PRIMARY KEY, run_id INTEGER NOT NULL UNIQUE,
   requirements_digest VARCHAR(64), verification JSON, usage JSON, confirmed_model VARCHAR(128),
   FOREIGN KEY(run_id) REFERENCES node_runs (id));
+CREATE TABLE autopilot_tasks (uid VARCHAR(36) NOT NULL PRIMARY KEY, task_id INTEGER NOT NULL UNIQUE,
+  ticket_key VARCHAR(64) NOT NULL, released_at DATETIME,
+  FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE);
+CREATE INDEX ix_autopilot_tasks_ticket_key ON autopilot_tasks (ticket_key);
 INSERT INTO tasks VALUES (1, 'OLD-1', '/r', '/r', NULL, 'main', 'agent/OLD-1', '/w', 'agentflow-OLD-1', '/t', NULL,
   'ACTIVE', NULL, 1, 5, NULL, '{}', '2025-01-01 00:00:00.000000', '2025-01-01 00:00:00.000000');
 INSERT INTO agent_questions VALUES (1, 1, NULL, 'architect', 'Old question?', 0, '2025-01-01 00:00:00.000000', NULL);

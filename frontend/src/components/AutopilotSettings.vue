@@ -21,12 +21,12 @@ const run = async (work: () => Promise<AutopilotStatus>): Promise<void> => {
     } finally { busy.value = false; }
 };
 
-const flip = (event: Event): Promise<void> => {
+const flip = (event: Event, setting: 'enabled' | 'draftPullRequests'): Promise<void> => {
     const box = event.target as HTMLInputElement;
     const wanted = box.checked;
     // The box shows the saved state until the change is saved.
     box.checked = !wanted;
-    return run(() => api.setAutopilot(wanted));
+    return run(() => api.setAutopilot({ [setting]: wanted }));
 };
 
 const outcome = (ticket: AutopilotStatus['tickets'][number]): string => {
@@ -43,12 +43,19 @@ onMounted(() => run(api.autopilotStatus));
         <h3>Jira autopilot</h3>
         <p class="small muted">While the desktop app is open, autopilot starts tasks for the matching bugs in your
             current sprint<template v-if="status">, up to {{ status.limit }} at a time</template>. It approves the
-            requirements itself when the Architect has no open questions; otherwise the task waits for you. Final
-            approval is always yours. Its agents have no Jira, Confluence or other connected services.</p>
+            requirements itself when the Architect has no open questions; otherwise the task waits for you. Its agents
+            have no Jira, Confluence or other connected services.</p>
         <label class="choice"><input type="checkbox" :checked="status?.enabled" :disabled="busy || !status"
-            @change="flip" /> Start matching tickets automatically</label>
+            @change="flip($event, 'enabled')" /> Start matching tickets automatically</label>
+        <label class="choice"><input type="checkbox" :checked="status?.draftPullRequests" :disabled="busy || !status"
+            @change="flip($event, 'draftPullRequests')" /> Give the final approval too, and open a draft pull request</label>
+        <p class="small muted">With this on, autopilot pushes the branch and opens the draft without asking you. It stops
+            for new test failures, high risk, open questions and blocking findings, and lists smaller doubts in the pull
+            request. Your ticket moves on when you mark the draft ready for review. With it off, final approval is
+            yours.</p>
         <p v-if="error" class="alert error" role="alert">{{ error }}</p>
         <p v-if="status?.enabled && status.problem" class="alert warn">Last check failed: {{ status.problem }}</p>
+        <p v-if="status?.draftPullRequests && status.draftsProblem" class="alert warn">No drafts are opened: {{ status.draftsProblem }}</p>
         <table v-if="status?.tickets.length">
             <thead><tr><th>Ticket</th><th>Tasks</th><th></th></tr></thead>
             <tbody>

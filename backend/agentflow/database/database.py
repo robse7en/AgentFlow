@@ -45,6 +45,22 @@ class Database:
         self._upgrade_tasks_project()
         self._upgrade_review_findings_end_line()
         self._upgrade_review_findings_evidence()
+        self._upgrade_autopilot_tasks_pr()
+
+    def _upgrade_autopilot_tasks_pr(self) -> None:
+        """Add what Jira autopilot needs for its draft pull requests to existing local databases."""
+        with self.engine.begin() as connection:
+            columns = {column["name"] for column in inspect(connection).get_columns("autopilot_tasks")}
+            if "ticket_digest" not in columns:
+                connection.exec_driver_sql("ALTER TABLE autopilot_tasks ADD COLUMN ticket_digest VARCHAR(64)")
+            if "approved_sha" not in columns:
+                connection.exec_driver_sql("ALTER TABLE autopilot_tasks ADD COLUMN approved_sha VARCHAR(64)")
+            if "pr_ready_at" not in columns:
+                connection.exec_driver_sql("ALTER TABLE autopilot_tasks ADD COLUMN pr_ready_at DATETIME")
+                # Their tickets moved when the pull request was opened, and must not move again.
+                connection.exec_driver_sql(
+                    "UPDATE autopilot_tasks SET pr_ready_at = (SELECT pr_created_at FROM tasks WHERE id = task_id)"
+                )
 
     def _upgrade_review_findings_evidence(self) -> None:
         """Add the reviewer's evidence for a finding to existing local databases."""

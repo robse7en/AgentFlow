@@ -392,8 +392,16 @@ impl Engine {
         self.db.session(|tx| -> rusqlite::Result<()> {
             state.flush(tx)?;
             let Some(ticket) = autopilot_ticket else { return Ok(()) };
-            let (uid, ticket_key) = (crate::db::new_uid(), ticket.to_string());
-            table::insert(tx, &mut AutopilotTaskRow { uid, task_id: state.task.id, ticket_key, released_at: None })
+            let mut marker = AutopilotTaskRow {
+                uid: crate::db::new_uid(),
+                task_id: state.task.id,
+                ticket_key: ticket.into(),
+                released_at: None,
+                ticket_digest: None,
+                approved_sha: None,
+                pr_ready_at: None,
+            };
+            table::insert(tx, &mut marker)
         })?;
         drop(projects_held);
 

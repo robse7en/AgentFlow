@@ -1,5 +1,5 @@
 //! Human approval bound to the displayed requirements digest and reviewed checkpoint.
-use super::snapshot::workspace;
+use super::snapshot::{Blocker, texts, workspace};
 use super::states::{NodeState, TaskStatus};
 use super::store::TaskState;
 use super::{Engine, WorkflowError, rules, spec};
@@ -53,9 +53,7 @@ impl Engine {
         let mut state = self.db.session(|tx| TaskState::load(tx, key))?;
         let node = state.node_index(node_key)?;
         // Checked under the lock: the human may have taken the task over since autopilot looked.
-        if matches!(approver, Approver::Autopilot)
-            && (node_key != spec::REQUIREMENTS_GATE || !self.autopilot_may_approve(&state)?)
-        {
+        if matches!(approver, Approver::Autopilot) && !self.autopilot_may_approve(&state, node_key)? {
             return Err(WorkflowError::conflict("Autopilot may not approve this"));
         }
         if state.status().is_some_and(|s| s == TaskStatus::Cancelled || s.is_post_ready()) {
@@ -105,6 +103,7 @@ impl Engine {
                 approved_at: DbTime::now(),
             };
             self.db.session(|tx| table::insert(tx, &mut row))?;
+            self.remember_ticket(&state.task)?;
             let message = match approver {
                 Approver::Human(_) => "Requirements approved",
                 Approver::Autopilot => "Requirements approved by autopilot: the Architect had no open questions",
@@ -127,22 +126,27 @@ impl Engine {
                 self.on_ready(&mut state, next).await?;
             }
         } else if node_key == spec::READY_FOR_PR {
-            let drift = self.verify_checkpoint(&state, request.expected_sha.as_deref()).await?;
+            let drift = self.checkpoint_drift(&state, request.expected_sha.as_deref()).await?;
             let docs =
                 workspace(&state.task).requirement_files().map_err(|e| WorkflowError::new(e.to_string(), 500))?;
             rules::check_requirements(approval.as_ref(), &docs).map_err(WorkflowError::conflict)?;
             self.db.session(|tx| state.flush(tx))?;
+            let autopilot = matches!(approver, Approver::Autopilot);
+            if autopilot {
+                self.autopilot_final_approval(&mut state, &drift)?;
+            }
+            let drift = texts(drift);
             let mut blockers = drift.clone();
             blockers.extend(self.current_final_blockers(key)?);
             let reason = request.reason.as_deref().unwrap_or("").trim();
-            if !blockers.is_empty() && reason.is_empty() {
+            if !autopilot && !blockers.is_empty() && reason.is_empty() {
                 let mut error = WorkflowError::conflict(format!("Override reason required: {}", blockers.join("; ")));
                 if !drift.is_empty() {
                     error.code = Some(WorkflowError::WORKTREE_DRIFT);
                 }
                 return Err(error);
             }
-            if !blockers.is_empty() {
+            if !autopilot && !blockers.is_empty() {
                 state.log(
                     "Human overrode final blockers",
                     None,
@@ -152,8 +156,11 @@ impl Engine {
             }
             state.set_state(node, NodeState::Completed, Some("Ready for PR"), None);
             state.set_status(TaskStatus::ReadyForPr);
-            state.task.status_message =
-                Some(format!("Ready for PR. Push branch {} and open the pull request.", state.task.branch_name));
+            state.task.status_message = Some(if autopilot {
+                "Ready for PR. Autopilot is opening a draft pull request.".into()
+            } else {
+                format!("Ready for PR. Push branch {} and open the pull request.", state.task.branch_name)
+            });
             state.info("Task is READY_FOR_PR");
         } else {
             return Err(WorkflowError::conflict(format!("{} cannot be approved", state.nodes[node].label)));
@@ -211,11 +218,17 @@ impl Engine {
         self.publish(key)
     }
 
-    pub(crate) async fn verify_checkpoint(
+    async fn verify_checkpoint(&self, state: &TaskState, expected: Option<&str>) -> Result<Vec<String>, WorkflowError> {
+        self.checkpoint_drift(state, expected).await.map(texts)
+    }
+
+    /// How the worktree differs from the reviewed checkpoint. Changed files alone are soft: only the
+    /// checkpoint's commit is ever pushed.
+    pub(super) async fn checkpoint_drift(
         &self,
         state: &TaskState,
         expected: Option<&str>,
-    ) -> Result<Vec<String>, WorkflowError> {
+    ) -> Result<Vec<Blocker>, WorkflowError> {
         let sha = state
             .task
             .current_sha
@@ -230,15 +243,15 @@ impl Engine {
         let paths = self.git.dirty_paths(path, false).await.map_err(|e| WorkflowError::conflict(e.to_string()))?;
         let mut blockers = Vec::new();
         if head != sha {
-            blockers.push(format!("Worktree changed after review: new commit(s) since the checkpoint (reviewed {}, worktree is now at {})", sha.chars().take(10).collect::<String>(), head.chars().take(10).collect::<String>()));
+            blockers.push(Blocker::hard(format!("Worktree changed after review: new commit(s) since the checkpoint (reviewed {}, worktree is now at {})", sha.chars().take(10).collect::<String>(), head.chars().take(10).collect::<String>())));
         }
         if !paths.is_empty() {
             let names = paths.iter().take(5).map(|p| p.get(3..).unwrap_or(p)).collect::<Vec<_>>().join(", ");
             let extra = if paths.len() > 5 { format!(", +{} more", paths.len() - 5) } else { String::new() };
-            blockers.push(format!(
+            blockers.push(Blocker::soft(format!(
                 "Worktree changed after review: {} file(s) touched since the checkpoint ({names}{extra})",
                 paths.len()
-            ));
+            )));
         }
         Ok(blockers)
     }

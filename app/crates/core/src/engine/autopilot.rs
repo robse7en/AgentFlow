@@ -1,8 +1,9 @@
-//! Jira autopilot: starts tasks for the tickets `automation` finds and gives the requirements
-//! approval a person normally gives, when the Architect has no open questions. Final approval stays
-//! with the person. Rust only, and only the desktop app starts the loop.
+//! Jira autopilot: starts tasks for the tickets `automation` finds and gives the approvals a person
+//! normally gives: the requirements when the Architect has no open questions, and, only with
+//! `draftPullRequests` on, the final one. Rust only, and only the desktop app starts the loop.
 //!
-//! Creating its tasks and briefing their agents is in `autopilot_tickets`.
+//! Creating its tasks and briefing their agents is in `autopilot_tickets`; the final approval and
+//! the draft pull request are in `autopilot_pr`.
 //!
 //! What it may touch is decided by the `autopilot_tasks` marker written with the task: a task a
 //! person created never has one. Its agents run without connected services for the task's whole life.
@@ -56,6 +57,8 @@ pub(super) fn finished_discovery(state: &TaskState) -> Option<&serde_json::Map<S
 fn has_ticket(state: &TaskState) -> bool {
     jira::manifest_generation(&workspace(&state.task).context_dir).is_some()
 }
+
+const GATES: [&str; 2] = [spec::REQUIREMENTS_GATE, spec::READY_FOR_PR];
 
 fn waits_for_approval(state: &TaskState) -> bool {
     state.nodes.iter().any(|n| n.state == NodeState::WaitingForApproval.as_str())
@@ -152,15 +155,15 @@ impl Engine {
         found.ok().flatten().map_or_else(|| jira_key.to_string(), |marker| marker.ticket_key)
     }
 
-    /// The tasks autopilot still looks after, with their tickets, oldest first.
-    fn autopilot_tasks(&self) -> Result<Vec<(TaskState, String)>, WorkflowError> {
+    /// The tasks autopilot still looks after, with their markers, oldest first.
+    fn autopilot_tasks(&self) -> Result<Vec<(TaskState, AutopilotTaskRow)>, WorkflowError> {
         self.db.session(|tx| {
             let markers: Vec<AutopilotTaskRow> = table::select(tx, "WHERE released_at IS NULL ORDER BY task_id", [])?;
             let mut tasks = Vec::new();
             for marker in markers {
                 let task: Option<TaskRow> = table::select_one(tx, "WHERE id = ?1", [marker.task_id])?;
                 if let Some(task) = task {
-                    tasks.push((TaskState::load(tx, &task.jira_key)?, marker.ticket_key));
+                    tasks.push((TaskState::load(tx, &task.jira_key)?, marker));
                 }
             }
             Ok(tasks)
@@ -173,19 +176,28 @@ impl Engine {
         let mut working = 0;
         for (state, _) in self.autopilot_tasks()? {
             let open = matches!(state.status(), Some(TaskStatus::Active | TaskStatus::NeedsHumanReview));
-            if open && (!waits_for_approval(&state) || self.autopilot_may_approve(&state)?) {
+            if open && (!waits_for_approval(&state) || self.autopilot_gate(&state)?.is_some()) {
                 working += 1;
             }
         }
         Ok(working < MAX_RUNNING)
     }
 
-    /// Whether autopilot approves this task's requirements: its own task, switched on, and nothing
-    /// left for a person to answer. Read from the Architect's last run, because questions.json keeps
-    /// the questions of earlier rounds.
-    pub(super) fn autopilot_may_approve(&self, state: &TaskState) -> Result<bool, WorkflowError> {
+    /// The approval autopilot gives this task now, if any.
+    fn autopilot_gate(&self, state: &TaskState) -> Result<Option<&'static str>, WorkflowError> {
+        for gate in GATES {
+            if self.autopilot_may_approve(state, gate)? {
+                return Ok(Some(gate));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Whether autopilot gives this approval: its own task, switched on, and nothing left that needs a
+    /// person. For the final one the worktree is still to be compared with the reviewed commit.
+    pub(super) fn autopilot_may_approve(&self, state: &TaskState, gate: &str) -> Result<bool, WorkflowError> {
         let ours = self.autopilot_task(state.task.id)?.is_some_and(|marker| marker.released_at.is_none());
-        let waiting = state.node(spec::REQUIREMENTS_GATE)?.state == NodeState::WaitingForApproval.as_str();
+        let waiting = GATES.contains(&gate) && state.node(gate)?.state == NodeState::WaitingForApproval.as_str();
         if !ours
             || !waiting
             || !has_ticket(state)
@@ -194,6 +206,15 @@ impl Engine {
         {
             return Ok(false);
         }
+        if gate == spec::READY_FOR_PR {
+            return Ok(self.autopilot_opens_drafts() && self.final_check(state.key())?.0.iter().all(|b| b.soft));
+        }
+        self.requirements_settled(state)
+    }
+
+    /// Whether the Architect left nothing to answer. Read from its last run, because questions.json
+    /// keeps the questions of earlier rounds.
+    fn requirements_settled(&self, state: &TaskState) -> Result<bool, WorkflowError> {
         let settled = finished_discovery(state)
             .and_then(|result| discovery(result).ok())
             .is_some_and(|result| result.open_questions.is_empty());
@@ -207,32 +228,36 @@ impl Engine {
         Ok(settled && asked == 0)
     }
 
-    /// Approve what can be approved, start what can be started, then create waiting linked tasks.
+    /// Approve what can be approved, start what can be started, open the draft pull requests of
+    /// approved tasks, then create waiting linked tasks.
     async fn autopilot_advance(&self) -> Result<(), WorkflowError> {
-        for (state, ticket) in self.autopilot_tasks()? {
+        for (state, marker) in self.autopilot_tasks()? {
             let key = state.key().to_string();
-            if self.autopilot_may_approve(&state)? {
-                if let Err(error) = self.autopilot_approve(&state).await {
+            if let Some(gate) = self.autopilot_gate(&state)? {
+                if let Err(error) = self.autopilot_approve(&state, gate).await {
                     self.release_from_autopilot(&key, &format!("Autopilot handed this task back: {error}")).await?;
                 }
+            } else if self.needs_draft_pr(&state, &marker) {
+                self.open_autopilot_pr(&state).await?;
             } else {
                 self.autopilot_start_stage(&state).await?;
             }
-            if key == ticket {
+            if key == marker.ticket_key {
                 self.create_linked_tasks(&key).await?;
             }
         }
         Ok(())
     }
 
-    async fn autopilot_approve(&self, state: &TaskState) -> Result<(), WorkflowError> {
+    async fn autopilot_approve(&self, state: &TaskState, gate: &str) -> Result<(), WorkflowError> {
         let documents =
             workspace(&state.task).requirement_files().map_err(|e| WorkflowError::new(e.to_string(), 500))?;
         let request = ApprovalRequest {
             expected_requirements_digest: Some(rules::documents_digest(&documents)),
+            expected_sha: state.task.current_sha.clone(),
             ..Default::default()
         };
-        self.approve_as(state.key(), spec::REQUIREMENTS_GATE, request, Approver::Autopilot).await.map(|_| ())
+        self.approve_as(state.key(), gate, request, Approver::Autopilot).await.map(|_| ())
     }
 
     async fn autopilot_start_stage(&self, state: &TaskState) -> Result<(), WorkflowError> {
@@ -285,6 +310,11 @@ impl Engine {
             return Err(WorkflowError::conflict("Autopilot is not looking after this task"));
         };
         state.log(reason, None, "warning", None);
+        if state.status() == Some(TaskStatus::ReadyForPr) {
+            let branch = &state.task.branch_name;
+            let reason = reason.trim_end_matches('.');
+            state.task.status_message = Some(format!("{reason}. Push branch {branch} and open the pull request."));
+        }
         self.db.session(|tx| -> rusqlite::Result<()> {
             let released = AutopilotTaskRow { released_at: Some(DbTime::now()), ..marker.clone() };
             table::update(tx, &marker, &released)?;
@@ -296,15 +326,18 @@ impl Engine {
 
     async fn hand_back_changed_tickets(&self) -> Result<(), WorkflowError> {
         let mut tasks = self.autopilot_tasks()?;
-        tasks.retain(|(state, _)| matches!(state.status(), Some(TaskStatus::Active | TaskStatus::NeedsHumanReview)));
-        let mut keys: Vec<String> = tasks.iter().map(|(_, ticket)| ticket.clone()).collect();
+        tasks.retain(|(state, marker)| {
+            matches!(state.status(), Some(TaskStatus::Active | TaskStatus::NeedsHumanReview))
+                || self.needs_draft_pr(state, marker)
+        });
+        let mut keys: Vec<String> = tasks.iter().map(|(_, marker)| marker.ticket_key.clone()).collect();
         keys.dedup();
         if keys.is_empty() {
             return Ok(());
         }
         let jql = taken_away_jql(&self.config().jira.autopilot, &keys);
         let (issues, _) = self.search_tickets(&jql, "status", keys.len()).await?;
-        for (state, ticket) in tasks {
+        for (state, AutopilotTaskRow { ticket_key: ticket, .. }) in tasks {
             if issues.iter().any(|issue| issue["key"] == ticket.as_str()) {
                 let reason = format!(
                     "Autopilot handed this task back: {ticket} is closed, labelled to skip or no longer assigned to you"
@@ -325,12 +358,16 @@ impl Engine {
         let mut handles: Vec<String> = Vec::new();
         if active && self.autopilot_running() && self.config().jira.autopilot.enabled {
             let state = self.db.session(|tx| TaskState::load(tx, &task.jira_key))?;
-            if self.autopilot_may_approve(&state)? {
-                handles.push(spec::REQUIREMENTS_GATE.into());
+            handles.extend(self.autopilot_gate(&state)?.map(String::from));
+            if self.needs_draft_pr(&state, &marker) {
+                handles.push(spec::READY_FOR_PR.into());
             }
             handles.extend(startable(&state).map(String::from));
         }
-        Ok(Some(json!({"ticketKey": marker.ticket_key, "active": active, "handles": handles})))
+        let draft = task.status == TaskStatus::PrCreated.as_str()
+            && marker.approved_sha.is_some()
+            && marker.pr_ready_at.is_none();
+        Ok(Some(json!({"ticketKey": marker.ticket_key, "active": active, "handles": handles, "draftPr": draft})))
     }
 
     /// Autopilot's state for the Settings page.
@@ -353,11 +390,20 @@ impl Engine {
         });
         Ok(json!({
             "enabled": self.config().jira.autopilot.enabled,
+            "draftPullRequests": self.config().jira.autopilot.draft_pull_requests,
+            "draftsProblem": self.autopilot_drafts_refusal(),
             "running": self.autopilot_running(),
             "limit": MAX_RUNNING,
             "problem": self.autopilot_problem.lock().unwrap_or_else(|p| p.into_inner()).clone(),
             "tickets": tickets.collect::<Vec<_>>(),
         }))
+    }
+
+    /// Why autopilot cannot open draft pull requests now.
+    pub fn autopilot_drafts_refusal(&self) -> Option<&'static str> {
+        (!self.config().github.pr_sync).then_some(
+            "Turn on github.prSync in config.json first: without it AgentFlow can't see when you mark a draft ready",
+        )
     }
 
     /// Why autopilot cannot be switched on now: no Jira connection, or a stage on a harness whose

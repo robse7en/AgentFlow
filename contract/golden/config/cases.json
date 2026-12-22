@@ -76,6 +76,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -304,6 +305,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -550,6 +552,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -833,6 +836,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -1072,6 +1076,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -1311,6 +1316,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -1557,6 +1563,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -1808,6 +1815,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -2052,6 +2060,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -2327,6 +2336,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -2565,6 +2575,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -2802,6 +2813,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -3082,6 +3094,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -3318,6 +3331,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": false,
           "statuses": [
             "To Do"
           ],
@@ -3478,6 +3492,7 @@
     "input": {
       "jira": {
         "autopilot": {
+          "draftPullRequests": true,
           "statuses": [
             "To Do",
             "Ready"
@@ -3580,6 +3595,7 @@
         ],
         "autopilot": {
           "enabled": false,
+          "draftPullRequests": true,
           "statuses": [
             "To Do",
             "Ready"

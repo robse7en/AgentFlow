@@ -2,6 +2,7 @@
 //! their agents are told. `autopilot` decides when.
 use super::automation::{Target, Ticket};
 use super::autopilot::finished_discovery;
+use super::autopilot_pr::newest_result;
 use super::lifecycle::{AgentOverride, CreateTaskRequest};
 use super::states::{NodeState, TaskStatus};
 use super::store::TaskState;
@@ -212,7 +213,7 @@ impl Engine {
         Ok(wanted)
     }
 
-    async fn log_on_task(&self, jira_key: &str, message: String, level: &str) -> Result<(), WorkflowError> {
+    pub(super) async fn log_on_task(&self, jira_key: &str, message: String, level: &str) -> Result<(), WorkflowError> {
         let lock = self.lock(jira_key);
         let held = lock.lock().await;
         let mut state = self.db.session(|tx| TaskState::load(tx, jira_key))?;
@@ -245,6 +246,14 @@ impl Engine {
              - Everything AgentFlow copied from {ticket} is in the task's context folder. If something it refers to is \
              missing there, say so instead of fetching it.\n"
         );
+        if node_key == spec::IMPLEMENTER {
+            text += "- If tests still fail when you finish, do not skip, delete or weaken them. Add `\"failures\"` to \
+                     `tests`: the name of every failing test, one entry each, as many as `failed` says. The code \
+                     reviewer checks which of them fail without your change too.\n";
+        }
+        if node_key == spec::CODE_REVIEW {
+            text += &base_check(state);
+        }
         if node_key != spec::ARCHITECT {
             return Ok(text);
         }
@@ -274,6 +283,26 @@ impl Engine {
         }
         Ok(text)
     }
+}
+
+/// The code reviewer's extra work when the implementer reports failing tests: which of them this
+/// change broke. `autopilot_pr` lets the task pass only when it is none.
+fn base_check(state: &TaskState) -> String {
+    let failures = &newest_result(state, spec::IMPLEMENTER)["tests"]["failures"];
+    if failures.as_array().is_none_or(Vec::is_empty) {
+        return String::new();
+    }
+    format!(
+        "- The implementer reports these failing tests: {failures}. Find out which of them fail without this change \
+         too. Make a detached Git worktree of the commit this branch started from (`git merge-base HEAD \
+         origin/{base}`, or `{base}` without a remote) in a new temporary folder outside the task's worktree, run \
+         those tests there, and remove that worktree again. Never switch the task's own worktree to another commit. \
+         Then add `\"baseFailures\"` to the top level of the JSON you complete with: \
+         `[{{\"test\": \"the name exactly as listed\", \"evidence\": \"the commit, the command and how it failed\"}}]`, \
+         with only the tests you saw fail there in the same way. Leave out one that passes there or that you could not \
+         run. A test this change broke is a blocking finding.\n",
+        base = state.task.base_branch,
+    )
 }
 
 /// What a linked task is told about the work it belongs to.

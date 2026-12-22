@@ -2,7 +2,7 @@ mod engine_support;
 use agentflow_core::{
     config::GitHubConfig,
     db::DbTime,
-    github::{GitHubError, GitHubSource, PullRequest},
+    github::{DraftPullRequest, GitHubError, GitHubSource, PullRequest},
 };
 use engine_support::engine;
 use std::sync::{Arc, Mutex};
@@ -15,6 +15,7 @@ fn pr(state: &str) -> PullRequest {
         merged_at: (state == "MERGED").then(DbTime::now),
         head_sha: Some(engine_support::SHA.into()),
         base_branch: Some("main".into()),
+        is_draft: false,
     }
 }
 /// TEST-1's event messages, filtered by an SQL `WHERE` clause (or "").
@@ -155,6 +156,9 @@ impl GitHubSource for Source {
     async fn retarget(&self, _: &GitHubConfig, url: &str, base: &str) -> Result<(), GitHubError> {
         self.calls.lock().unwrap().push(format!("retarget {url} {base}"));
         self.answer.lock().unwrap().clone().map(drop)
+    }
+    async fn create_draft(&self, _: &GitHubConfig, _: DraftPullRequest<'_>) -> Result<String, GitHubError> {
+        unreachable!("only autopilot opens pull requests")
     }
 }
 #[tokio::test]

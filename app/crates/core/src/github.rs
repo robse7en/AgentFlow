@@ -1,12 +1,12 @@
-//! GitHub PR lookups using the operator's gh login. The one write is retargeting a PR to another
-//! base branch, and only when the human asks for it.
+//! GitHub PR lookups using the operator's gh login. It writes in two cases: retargeting a PR to
+//! another base branch when the human asks for it, and opening Jira autopilot's draft PRs.
 use crate::config::GitHubConfig;
 use crate::db::DbTime;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::time::Duration;
 
-const FIELDS: &str = "url,state,createdAt,mergedAt,isCrossRepository,headRefOid,baseRefName";
+const FIELDS: &str = "url,state,createdAt,mergedAt,isCrossRepository,headRefOid,baseRefName,isDraft";
 #[derive(Clone, Debug, PartialEq)]
 pub struct PullRequest {
     pub url: String,
@@ -16,6 +16,15 @@ pub struct PullRequest {
     pub head_sha: Option<String>,
     /// The branch the PR merges into.
     pub base_branch: Option<String>,
+    pub is_draft: bool,
+}
+/// A draft pull request to open in `repo` (`host/owner/repo`).
+pub struct DraftPullRequest<'a> {
+    pub repo: &'a str,
+    pub base: &'a str,
+    pub branch: &'a str,
+    pub title: &'a str,
+    pub body_file: &'a std::path::Path,
 }
 #[derive(Clone, Debug, thiserror::Error)]
 #[error("{message}")]
@@ -78,6 +87,8 @@ pub fn parse_pr(item: &Value) -> Result<PullRequest, GitHubError> {
         merged_at: item["mergedAt"].as_str().filter(|s| !s.is_empty()).map(time).transpose()?,
         head_sha: item["headRefOid"].as_str().filter(|s| !s.is_empty()).map(String::from),
         base_branch: item["baseRefName"].as_str().filter(|s| !s.is_empty()).map(String::from),
+        // Unknown counts as a draft: a ticket must not move for a pull request nobody marked ready.
+        is_draft: item["isDraft"] != false,
     })
 }
 pub fn pick_pull_request(prs: &[PullRequest], since: &DbTime) -> Option<PullRequest> {
@@ -101,6 +112,8 @@ pub trait GitHubSource: Send + Sync {
     async fn pull_request(&self, settings: &GitHubConfig, url: &str) -> Result<PullRequest, GitHubError>;
     /// Change the branch the PR at `url` merges into.
     async fn retarget(&self, settings: &GitHubConfig, url: &str, base: &str) -> Result<(), GitHubError>;
+    /// Open a PR as a draft, never as one ready for review, and return its URL.
+    async fn create_draft(&self, settings: &GitHubConfig, pr: DraftPullRequest<'_>) -> Result<String, GitHubError>;
 }
 pub struct GitHubCli;
 impl GitHubCli {
@@ -172,5 +185,13 @@ impl GitHubSource for GitHubCli {
     }
     async fn retarget(&self, settings: &GitHubConfig, url: &str, base: &str) -> Result<(), GitHubError> {
         Self::run(settings, &["pr", "edit", url, "--base", base]).await.map(drop)
+    }
+    async fn create_draft(&self, settings: &GitHubConfig, pr: DraftPullRequest<'_>) -> Result<String, GitHubError> {
+        let body = crate::paths::py_str(pr.body_file);
+        let target = ["pr", "create", "--draft", "--repo", pr.repo, "--base", pr.base, "--head", pr.branch];
+        let args = [&target[..], &["--title", pr.title, "--body-file", &body]].concat();
+        let printed = Self::run(settings, &args).await?;
+        let url = printed.lines().rev().map(str::trim).find(|line| is_pr_url(line, &settings.hosts));
+        url.map(String::from).ok_or_else(|| GitHubError::lookup("gh did not print the new pull request's address"))
     }
 }

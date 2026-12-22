@@ -68,12 +68,12 @@ CREATE TABLE autopilot_tasks (
 	uid VARCHAR(36) NOT NULL, 
 	task_id INTEGER NOT NULL, 
 	ticket_key VARCHAR(64) NOT NULL, 
-	released_at DATETIME, 
+	released_at DATETIME, ticket_digest VARCHAR(64), approved_sha VARCHAR(64), pr_ready_at DATETIME, 
 	PRIMARY KEY (uid), 
 	UNIQUE (task_id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE
 );
-INSERT INTO "autopilot_tasks" VALUES('00000000-0000-4000-8000-000000000003',1,'EX-1','2026-12-22 09:00:00.000000');
+INSERT INTO "autopilot_tasks" VALUES('00000000-0000-4000-8000-000000000003',1,'EX-1','2026-12-22 09:00:00.000000',NULL,NULL,NULL);
 CREATE TABLE autopilot_tickets (
 	ticket_key VARCHAR(64) NOT NULL, 
 	state VARCHAR(16) NOT NULL, 

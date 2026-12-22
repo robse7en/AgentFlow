@@ -224,6 +224,8 @@ class JiraAutopilotConfig(_Model):
     this backend reads the settings so both accept the same config.json."""
 
     enabled: bool = False
+    # Also give the final approval when nothing serious stands in the way, and open a draft PR.
+    draft_pull_requests: bool = Field(False, alias="draftPullRequests")
     statuses: list[str] = Field(default_factory=lambda: ["To Do"])
     issue_types: list[str] = Field(default_factory=lambda: ["Bug"], alias="issueTypes")
     # Tickets with this label are left alone; null or empty = no such label.

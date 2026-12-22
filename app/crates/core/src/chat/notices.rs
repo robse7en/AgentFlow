@@ -22,7 +22,11 @@ pub fn notices(snapshot: &Value, notify: &[String], include_text: bool) -> Index
         "CANCELLED" => Some("Task cancelled."),
         _ => None,
     };
+    // Autopilot is about to approve, start or finish these itself.
+    let handled =
+        |node: &str| snapshot["autopilot"]["handles"].as_array().is_some_and(|keys| keys.iter().any(|k| k == node));
     if notify.iter().any(|s| s == status)
+        && !(status == "READY_FOR_PR" && handled("ready_for_pr"))
         && let Some(summary) = summary
     {
         let key = format!("status:{status}");
@@ -39,13 +43,17 @@ pub fn notices(snapshot: &Value, notify: &[String], include_text: bool) -> Index
         let summary = "The PR targets a different branch than the task started from. Open AgentFlow to retarget it.";
         found.insert(key.clone(), Notice { key, summary: summary.into(), ..Default::default() });
     }
+    // The one thing autopilot leaves to the person.
+    if snapshot["autopilot"]["draftPr"] == true && notify.iter().any(|s| s == "READY_FOR_PR") {
+        let key = "pr:draft".to_string();
+        let summary = "Autopilot opened a draft PR. Review it, then mark it ready for review on GitHub.";
+        found.insert(key.clone(), Notice { key, summary: summary.into(), ..Default::default() });
+    }
     for item in snapshot["attention"].as_array().into_iter().flatten() {
         let state = item["state"].as_str().unwrap_or("");
         let node = item["nodeKey"].as_str().unwrap_or("");
         let label = item["label"].as_str().filter(|s| !s.is_empty()).unwrap_or(node);
-        // Autopilot is about to approve or start this one itself.
-        let handled = snapshot["autopilot"]["handles"].as_array().is_some_and(|keys| keys.iter().any(|k| k == node));
-        if handled || !notify.iter().any(|s| s == state) {
+        if handled(node) || !notify.iter().any(|s| s == state) {
             continue;
         }
         let suffix = match state {

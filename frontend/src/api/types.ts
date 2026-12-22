@@ -290,7 +290,7 @@ export interface TaskSummary {
     attention?: { nodeKey: string; label: string; state: NodeState; since: string | null;
         questions: number; action: string }[];
     totalUsage?: UsageSummary | null;
-    /** Only on a task autopilot created. `active`: it still gives the requirements approval. */
+    /** Only on a task autopilot created. `active`: it still gives the approvals. */
     autopilot?: { ticketKey: string; active: boolean };
   jiraKey: string
   jiraTitle: string | null
@@ -564,6 +564,9 @@ export interface AutopilotTarget {
 /** Jira autopilot's switch and the tickets it picked up. `running`: its loop runs (desktop app). */
 export interface AutopilotStatus {
   enabled: boolean
+  draftPullRequests: boolean
+  /** Why no draft can be opened now, whether or not they are switched on. */
+  draftsProblem: string | null
   running: boolean
   limit: number
   problem: string | null

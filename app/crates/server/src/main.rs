@@ -163,6 +163,15 @@ async fn serve(
     Ok(())
 }
 
+/// Ctrl+C, or Ctrl+Break on Windows: the only one a parent process can send to this process alone.
 async fn shutdown_signal() {
+    #[cfg(windows)]
+    if let Ok(mut ctrl_break) = tokio::signal::windows::ctrl_break() {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = ctrl_break.recv() => {}
+        }
+        return;
+    }
     let _ = tokio::signal::ctrl_c().await;
 }

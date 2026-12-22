@@ -29,6 +29,10 @@ Each module starts its own backend with a fresh data directory, worktree directo
 configuration on a free port, using the stub agent (`scripts/stub_agent.py`) for every role. The
 Python target needs `git` and `zellij` on PATH. A full run takes several minutes.
 
+A test's zellij sessions end with the test, or with its module's backend for tasks a module shares.
+Sessions outlive a killed run, so each backend's temp directory also holds an `owner.pid`, and the next
+run clears the directories, sessions and processes of any run that is gone.
+
 | Variable | Effect |
 |---|---|
 | `CONTRACT_TARGET` | `python` (default) or `rust` |
@@ -57,6 +61,7 @@ the Rust binary when it is built (`cargo build` in `app/`).
 | `test_workers.py` | bounded parallel workers, queue dispatch, dependency merges, ownership rejection, idempotent completion and integration through local Git |
 | `test_pr_tracking.py` | manual PR-created/merged controls, undo, URL validation and late callbacks |
 | `test_jira_settings.py` | Settings > Jira: test, save and live use of a connection; the token kept out of config.json, responses and logs, and bound to its site; the Credential Manager entry both backends share (uses the real store on Windows and removes its entries); human-only |
+| `test_cleanup.py` | the suite's own cleanup: a killed run's sessions are cleared by the next one, live and kept runs are left alone, and the backend shuts down when asked |
 | `test_jira.py` | localhost HTTPS Jira picker, attachment download at creation, architect re-sync, prompted generation and guarded status transition; uses the installed Git OpenSSL on Windows |
 
 ### Golden files (`golden/`)
@@ -102,7 +107,7 @@ A target is started as `<binary> --config <file> --port <port> --skip-jira-check
   `AGENTFLOW_WORKTREE` and `AGENTFLOW_FLOWCTL`;
 - launch the configured harness command with the prompt reference as its last argument, and deliver
   a human's answer to an agent's question as a line on the agent's terminal input;
-- exit when terminated, and not leave agent processes behind.
+- shut down cleanly on Ctrl+Break (Windows), exit on SIGTERM elsewhere, and not leave agent processes behind.
 
 ## Not covered yet
 

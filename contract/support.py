@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -27,6 +28,9 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 STUB_AGENT = ROOT / "scripts" / "stub_agent.py"
 PAIRING_PREFIX = "AgentFlow browser pairing code: "
+TEMP_PREFIX = "agentflow-contract-"
+# In each backend's temp directory while it is in use: the PID of the test run that owns it.
+OWNER_FILE = "owner.pid"
 
 
 def wait_for(predicate: Callable[[], Any], timeout: float = 90.0, what: str = "condition", interval: float = 0.25) -> Any:
@@ -67,12 +71,9 @@ def make_repository(path: Path) -> Path:
     return path
 
 
-def kill_processes_mentioning(text: str) -> list[int]:
-    """Kill every process whose command line contains `text` (a test's temp directory).
-
-    Agent processes run inside zellij for the Python target and can outlive `kill-session`.
-    """
-    processes: dict[int, tuple[int, str]] = {}  # pid -> (parent pid, command line)
+def running_processes() -> dict[int, tuple[int, str]]:
+    """Every running process: pid -> (parent pid, command line)."""
+    processes: dict[int, tuple[int, str]] = {}
     if sys.platform == "win32":
         listing = subprocess.run(["wmic", "process", "get", "CommandLine,ParentProcessId,ProcessId", "/format:csv"],
                                  capture_output=True, text=True, errors="replace").stdout
@@ -86,6 +87,15 @@ def kill_processes_mentioning(text: str) -> list[int]:
         for line in listing.splitlines():
             pid, ppid, cmd = (line.split(None, 2) + [""])[:3]
             processes[int(pid)] = (int(ppid), cmd)
+    return processes
+
+
+def kill_processes_mentioning(text: str) -> list[int]:
+    """Kill every process whose command line contains `text` (a test's temp directory).
+
+    Agent processes run inside zellij for the Python target and can outlive `kill-session`.
+    """
+    processes = running_processes()
     # Never the test runner itself or the shell that started it, whose command line may name the path.
     mine, pid = set(), os.getpid()
     while pid in processes and pid not in mine:
@@ -102,6 +112,47 @@ def kill_processes_mentioning(text: str) -> list[int]:
 
 def new_key(prefix: str = "CT") -> str:
     return f"{prefix}-{uuid.uuid4().hex[:6].upper()}"
+
+
+def end_zellij_session(key: str) -> None:
+    """Kill a task's zellij session and delete its saved layout. A session that doesn't exist is fine."""
+    zellij = shutil.which("zellij")
+    if zellij:
+        for args in (["kill-session", f"agentflow-{key}"], ["delete-session", f"agentflow-{key}", "--force"]):
+            try:
+                subprocess.run([zellij, *args], capture_output=True, timeout=30, env=Target().env())
+            except subprocess.TimeoutExpired:
+                pass  # the processes are killed by temp-directory match afterwards
+
+
+def clear_dead_runs(temp_root: Path | None = None) -> list[Path]:
+    """Clean up after test runs that were killed before their own teardown.
+
+    Zellij sessions outlive the run that made them, so without this they would run until a reboot.
+    Directories without an owner file (kept with CONTRACT_KEEP) are left alone.
+    """
+    owners = list((temp_root or Path(tempfile.gettempdir()).resolve()).glob(f"{TEMP_PREFIX}*/{OWNER_FILE}"))
+    if not owners:
+        return []
+    running = running_processes()
+    if os.getpid() not in running:
+        return []  # the process list is unusable, so a live run would look dead
+    cleared = []
+    for owner in owners:
+        try:
+            pid = int(owner.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if pid in running:
+            continue
+        tmp = owner.parent
+        for task_dir in (tmp / "home" / "tasks").glob("*"):
+            end_zellij_session(task_dir.name)
+        kill_processes_mentioning(str(tmp))
+        kill_processes_mentioning(tmp.as_posix())
+        shutil.rmtree(tmp, ignore_errors=True)
+        cleared.append(tmp)
+    return cleared
 
 
 # --------------------------------------------------------------------------------------------
@@ -149,13 +200,7 @@ class PythonTarget(Target):
         return [self.python, "-m", "agentflow.cli.flowctl"]
 
     def cleanup_task(self, key: str) -> None:
-        zellij = shutil.which("zellij")
-        if zellij:
-            for args in (["kill-session", f"agentflow-{key}"], ["delete-session", f"agentflow-{key}", "--force"]):
-                try:
-                    subprocess.run([zellij, *args], capture_output=True, timeout=30, env=self.env())
-                except subprocess.TimeoutExpired:
-                    pass  # the processes are killed by temp-directory match afterwards
+        end_zellij_session(key)
 
 
 class RustTarget(Target):
@@ -176,7 +221,7 @@ class RustTarget(Target):
 
     def cleanup_task(self, key: str) -> None:
         if self.terminal == "zellij":
-            PythonTarget.cleanup_task(self, key)  # type: ignore[arg-type]  # same sessions, same commands
+            end_zellij_session(key)
 
 
 # --------------------------------------------------------------------------------------------
@@ -234,6 +279,8 @@ class Backend:
         self.process = subprocess.Popen(
             self.target.argv(self.config_file, self.port), cwd=self.target.cwd(), env=self.target.env(),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+            # A process group of its own, so stop() can send it Ctrl+Break without stopping the tests.
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0,
         )
         threading.Thread(target=self._read_output, daemon=True).start()
         wait_for(self._healthy, 60, "backend /api/health")
@@ -262,15 +309,33 @@ class Backend:
         client.post("/api/auth/pair", json={"code": self.pairing_code()}).raise_for_status()
         return Human(client, self)
 
-    def stop(self) -> None:
-        if self.process and self.process.poll() is None:
-            self.process.terminate()
-            try:
-                self.process.wait(15)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-        for key in self.keys:
+    def _stop_process(self) -> None:
+        """Ask the backend to exit, and kill it only if it doesn't.
+
+        On Windows terminate() is a hard kill. A console host whose owner is killed before answering its
+        first cursor query uses 100% of a core until someone kills it, so Ctrl+Break is tried first.
+        """
+        if not self.process or self.process.poll() is not None:
+            return
+        try:
+            if sys.platform == "win32":
+                self.process.send_signal(signal.CTRL_BREAK_EVENT)
+            else:
+                self.process.terminate()
+            self.process.wait(15)
+        except (OSError, subprocess.TimeoutExpired):  # OSError: no console shared with the backend
+            self.process.kill()
+            self.process.wait(15)
+
+    def end_tasks(self, keys: set[str]) -> None:
+        """Release what these tasks hold outside the temp directory while the backend keeps running."""
+        for key in keys:
             self.target.cleanup_task(key)
+        self.keys -= keys
+
+    def stop(self) -> None:
+        self._stop_process()
+        self.end_tasks(set(self.keys))
         kill_processes_mentioning(str(self.tmp))
         kill_processes_mentioning(self.tmp.as_posix())
 

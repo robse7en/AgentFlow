@@ -12,6 +12,7 @@ import type {
   DirectoryListing,
   FindingCode,
   HarnessInfo,
+  AutopilotPreview,
   JiraConnection,
   JiraSearchResult,
   JiraSettingsPayload,
@@ -99,6 +100,7 @@ export const api = {
   harnesses: () => request<HarnessInfo[]>('/api/harnesses'),
   detectHarnesses: () => post<HarnessInfo[]>('/api/harnesses/detect'),
 
+  autopilotPreview: () => request<AutopilotPreview>('/api/jira/autopilot/preview'),
   searchJira: (query: string) =>
     request<JiraSearchResult[]>(`/api/jira/search?query=${encodeURIComponent(query)}`),
 

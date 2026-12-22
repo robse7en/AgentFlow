@@ -9,6 +9,7 @@ pub mod activity_trackers;
 pub mod agents;
 pub mod approvals;
 pub mod assessment;
+pub mod automation;
 pub mod completion;
 mod consolidate;
 pub mod controls;

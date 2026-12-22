@@ -83,6 +83,19 @@ pub fn html_to_text(text: &str, entries: &BTreeMap<String, Value>, names: &BTree
     let text = Regex::new(r"<[^>]+>").unwrap().replace_all(&text, "");
     Regex::new(r"\n{3,}").unwrap().replace_all(&text, "\n\n").trim().into()
 }
+/// The words of a rich-text field: Jira Cloud's document format, or the plain text of Server / Data
+/// Center. Blocks end with a newline; link targets are left out.
+pub fn adf_text(node: &Value) -> String {
+    if let Some(text) = node.as_str().or_else(|| node["text"].as_str()) {
+        return text.into();
+    }
+    let inner = node["content"].as_array().into_iter().flatten().map(adf_text).collect::<String>();
+    match node["type"].as_str() {
+        Some("hardBreak") => "\n".into(),
+        Some("paragraph" | "heading" | "codeBlock") => inner + "\n",
+        _ => inner,
+    }
+}
 pub fn issue_markdown(
     key: &str,
     fields: &Value,

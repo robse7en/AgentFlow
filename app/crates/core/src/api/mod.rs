@@ -234,6 +234,7 @@ pub fn router_with_ui(app: Arc<App>, dist: Option<PathBuf>) -> Router {
         .route("/api/ws", get(websocket))
         .route("/api/config", get(config::get_config))
         .route("/api/jira/search", get(tasks::jira_search))
+        .route("/api/jira/autopilot/preview", get(tasks::jira_autopilot_preview))
         .route("/api/config/reload", post(config::reload))
         .route("/api/config/default-repository", put(config::set_default_repository))
         .route("/api/config/exchange-rate", put(config::set_exchange_rate))

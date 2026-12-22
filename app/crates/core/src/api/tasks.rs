@@ -37,6 +37,11 @@ pub async fn jira_search(State(app): State<Arc<App>>, Query(query): Query<JiraSe
     Ok(Json(json!(results)))
 }
 
+/// What Jira autopilot would pick up now (a dry run).
+pub async fn jira_autopilot_preview(State(app): State<Arc<App>>) -> ApiResult {
+    Ok(Json(app.engine.autopilot_preview().await?))
+}
+
 #[derive(Deserialize)]
 pub struct TaskBudget {
     amount: Option<f64>,

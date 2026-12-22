@@ -169,6 +169,16 @@ async fn saving_moves_a_token_out_of_the_file() {
 }
 
 #[tokio::test]
+async fn saving_keeps_the_autopilot_rules_written_by_hand() {
+    let autopilot = json!({"skipLabel": "mine", "rules": [{"epic": "Billing", "projects": ["billing"]}]});
+    let jira = json!({"enabled": true, "baseUrl": SITE, "apiToken": "old", "autopilot": autopilot});
+    let ui = Ui::new(Arc::new(Memory::default()), json!({"jira": jira})).await;
+    assert_eq!(ui.save(form(json!({}))).await.0, 200);
+    let file: Value = serde_json::from_str(&ui.text()).unwrap();
+    assert_eq!(file["jira"]["autopilot"], autopilot);
+}
+
+#[tokio::test]
 async fn the_saved_token_is_never_used_with_another_site() {
     for stored in [false, true] {
         let secrets = Arc::new(Memory::default());

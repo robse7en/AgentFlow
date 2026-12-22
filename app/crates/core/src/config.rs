@@ -465,6 +465,44 @@ pub struct JiraConfig {
     /// Statuses the PR-created move may start from; `"*"` matches any status.
     #[serde(alias = "pr_created_transition_from_statuses")]
     pub pr_created_transition_from_statuses: Vec<String>,
+    pub autopilot: JiraAutopilotConfig,
+}
+
+/// Which tickets autopilot picks up, and where their work goes. Only the desktop app uses it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields, default)]
+pub struct JiraAutopilotConfig {
+    pub statuses: Vec<String>,
+    #[serde(alias = "issue_types")]
+    pub issue_types: Vec<String>,
+    /// Tickets with this label are left alone; null or empty = no such label.
+    #[serde(alias = "skip_label")]
+    pub skip_label: Option<String>,
+    /// Checked in order; the first match wins.
+    pub rules: Vec<JiraAutopilotRule>,
+}
+
+impl Default for JiraAutopilotConfig {
+    fn default() -> Self {
+        JiraAutopilotConfig {
+            statuses: vec!["To Do".into()],
+            issue_types: vec!["Bug".into()],
+            skip_label: Some("no-agentflow".into()),
+            rules: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct JiraAutopilotRule {
+    /// Text the name of the ticket's epic contains, ignoring case.
+    pub epic: String,
+    /// Project slugs: the one the work belongs to, then any others it may also need to change.
+    pub projects: Vec<String>,
+    /// Null = each project's own default base branch. A branch the ticket names wins over both.
+    #[serde(alias = "base_branch", default)]
+    pub base_branch: Option<String>,
 }
 
 impl Default for JiraConfig {
@@ -487,6 +525,7 @@ impl Default for JiraConfig {
             auto_transition_from_statuses: vec!["To Do".into()],
             pr_created_transition_status: Some("In Code Review".into()),
             pr_created_transition_from_statuses: vec!["*".into()],
+            autopilot: JiraAutopilotConfig::default(),
         }
     }
 }
@@ -971,6 +1010,16 @@ impl Config {
             problems
                 .push("workflow.verificationCommands: Verification commands must contain nonempty argv arrays".into());
         }
+        let blank = |names: &[String]| names.is_empty() || names.iter().any(|name| name.trim().is_empty());
+        let autopilot = &self.jira.autopilot;
+        for (path, names) in [("statuses", &autopilot.statuses), ("issueTypes", &autopilot.issue_types)] {
+            if blank(names) {
+                problems.push(format!("jira.autopilot.{path}: must list at least one name, none of them blank"));
+            }
+        }
+        if autopilot.rules.iter().any(|rule| rule.epic.trim().is_empty() || blank(&rule.projects)) {
+            problems.push("jira.autopilot.rules: Each rule needs an epic and at least one project".into());
+        }
         for (root, setup) in &self.workspace.worktree_setup {
             let at = format!("workspace.worktreeSetup.{root}");
             if root.trim().is_empty() {
@@ -1051,7 +1100,7 @@ fn require_objects(raw: &Value, problems: &mut Vec<String>) {
         ("workspace", &[]),
         ("workflow", &["costControls", "cost_controls"]),
         ("zellij", &[]),
-        ("jira", &[]),
+        ("jira", &["autopilot"]),
         ("slack", &["ask"]),
         ("github", &[]),
     ] {

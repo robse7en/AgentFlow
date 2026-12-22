@@ -69,6 +69,13 @@ async def test_saving_moves_a_token_out_of_the_file(tmp_path, secrets):
     assert secrets.entries[jira_entry(state.config_file)] == Credential(SITE, "old")
 
 
+async def test_saving_keeps_the_autopilot_rules_written_by_hand(tmp_path, secrets):
+    autopilot = {"skipLabel": "mine", "rules": [{"epic": "Billing", "projects": ["billing"]}]}
+    state = make_state(tmp_path, secrets, {"enabled": True, "baseUrl": SITE, "apiToken": "old", "autopilot": autopilot})
+    await save_jira_settings(form(), state)
+    assert on_disk(state)["jira"]["autopilot"] == autopilot
+
+
 async def test_a_token_written_by_hand_is_used_before_the_stored_one(tmp_path, secrets):
     secrets.save(jira_entry(tmp_path / "config.json"), Credential(SITE, "stored"))
     state = make_state(tmp_path, secrets, {"enabled": True, "baseUrl": SITE, "apiToken": "by-hand"})

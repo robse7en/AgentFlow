@@ -143,6 +143,39 @@ for Server/Data Center, leave `email` unset and put a Personal Access Token in `
 Bearer token instead). The token is only ever read by the backend — it is never sent to the browser
 UI or to any harness.
 
+### Jira autopilot (dry run, desktop app only)
+
+Autopilot will take tickets from your current sprint to a draft pull request on its own. So far there is only a
+dry run: **Settings → Jira autopilot → Check now** lists the tickets it would pick up, and the repository and base
+branch it would use. It creates no task and changes nothing in Jira.
+
+It looks for tickets assigned to you in an open sprint. The rest is set in `config.json`:
+
+```json
+"autopilot": {
+  "statuses": ["To Do"],
+  "issueTypes": ["Bug"],
+  "skipLabel": "no-agentflow",
+  "rules": [
+    { "epic": "Customer Portal", "projects": ["portal", "shared-api"] },
+    { "epic": "Testing", "projects": ["main-app"], "baseBranch": "release/candidate" }
+  ]
+}
+```
+
+- `skipLabel`: tickets with this label are left alone. `null` turns it off.
+- `rules`: the first rule whose `epic` text is part of the ticket's epic name is used, ignoring case. `projects` are
+  AgentFlow project slugs (the end of the project's address in AgentFlow). The first is where the work belongs; any
+  others are repositories the ticket may also need to change.
+- **Base branch:** a branch the ticket's description names comes first, then the rule's `baseBranch`, then the
+  project's default. A name counts if it has a `/` (`release/candidate`) or is next to the word "branch"
+  (`the main branch`), and the repository has that branch. Run `git fetch` if a new branch isn't found.
+- **No matching rule:** the ticket must name a branch that only one of your projects' repositories has.
+- **Anything unclear** is listed as a question to ask first, never guessed.
+
+Epic names come from Jira Cloud's parent field, so on Server/Data Center rules don't match. AgentFlow 1.2.7 and
+earlier refuse a `config.json` that contains `autopilot`: remove it before going back to one.
+
 ### Where the token is kept
 
 On Windows, Settings, `agentflow setup` and the desktop app's first-run setup keep the token in Windows

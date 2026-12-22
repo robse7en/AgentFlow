@@ -59,6 +59,10 @@ CONFIG_CASES: list[tuple[str, object]] = [
                         "commands": [["npm", "ci"], ["dotnet", "restore"]], "timeoutSeconds": 600},
         "~/other": {}}}}),
     ("automatic-retries", {"workflow": {"maxAutomaticRetries": 3}}),
+    ("jira-autopilot", {"jira": {"autopilot": {
+        "statuses": ["To Do", "Ready"], "issueTypes": ["Bug", "Task"], "skipLabel": None,
+        "rules": [{"epic": "Billing", "projects": ["billing", "shared-api"], "baseBranch": "release/next"},
+                  {"epic": "Accounts", "projects": ["accounts"]}]}}}),
     # Rejected by Python.
     ("reject-unknown-top-level", {"nope": 1}),
     ("reject-unknown-nested", {"server": {"port": 1, "colour": "red"}}),
@@ -68,6 +72,12 @@ CONFIG_CASES: list[tuple[str, object]] = [
     ("reject-range-high", {"workflow": {"maxReviewIterations": 51}}),
     ("reject-automatic-retries-high", {"workflow": {"maxAutomaticRetries": 4}}),
     ("reject-automatic-retries-negative", {"workflow": {"maxAutomaticRetries": -1}}),
+    ("reject-autopilot-no-status", {"jira": {"autopilot": {"statuses": []}}}),
+    ("reject-autopilot-blank-type", {"jira": {"autopilot": {"issueTypes": [" "]}}}),
+    ("reject-autopilot-blank-epic", {"jira": {"autopilot": {"rules": [{"epic": " ", "projects": ["a"]}]}}}),
+    ("reject-autopilot-no-project", {"jira": {"autopilot": {"rules": [{"epic": "Billing", "projects": []}]}}}),
+    ("reject-autopilot-missing-projects", {"jira": {"autopilot": {"rules": [{"epic": "Billing"}]}}}),
+    ("reject-autopilot-not-an-object", {"jira": {"autopilot": []}}),
     ("reject-budget-zero", {"workflow": {"costControls": {"taskBudgetUsd": 0}}}),
     ("reject-empty-argv", {"workflow": {"verificationCommands": [[]]}}),
     ("reject-blank-argv-part", {"workflow": {"verificationCommands": [["pytest", " "]]}}),

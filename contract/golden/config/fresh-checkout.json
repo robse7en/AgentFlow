@@ -69,7 +69,17 @@
     "prCreatedTransitionStatus": "In Code Review",
     "prCreatedTransitionFromStatuses": [
       "*"
-    ]
+    ],
+    "autopilot": {
+      "statuses": [
+        "To Do"
+      ],
+      "issueTypes": [
+        "Bug"
+      ],
+      "skipLabel": "no-agentflow",
+      "rules": []
+    }
   },
   "slack": {
     "enabled": false,

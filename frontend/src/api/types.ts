@@ -551,6 +551,32 @@ export interface JiraSearchResult {
   section?: string | null
 }
 
+export interface AutopilotTarget {
+  repository: string
+  project: string | null
+  projectRelativePath: string | null
+  baseBranch: string
+  branchFrom: 'ticket' | 'rule' | 'project'
+}
+
+/** What Jira autopilot would pick up. A ticket with a `problem` has no targets. */
+export interface AutopilotPreview {
+  jql: string
+  more: boolean
+  tickets: {
+    key: string
+    summary: string
+    status: string
+    issueType: string
+    epic: string | null
+    rule: string | null
+    hasTask: boolean
+    /** The repository the work belongs to, then any others it may also need to change. */
+    targets: AutopilotTarget[]
+    problem: string | null
+  }[]
+}
+
 export interface RepositoryValidation {
   ok: boolean
   root?: string

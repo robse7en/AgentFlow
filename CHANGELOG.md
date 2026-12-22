@@ -8,6 +8,12 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
+## Unreleased
+
+- **Settings → Jira autopilot** (desktop app) is a dry run of the coming autopilot: it lists the bugs in your current
+  sprint it would pick up, with the repository and base branch for each, or what it would have to ask. It only
+  reads. Rules go in `jira.autopilot` in `config.json`; versions up to 1.2.7 refuse a file with that setting.
+
 ## 1.2.8 - 2026-12-22
 
 Source: the version commit tagged `v1.2.8` on `main`.

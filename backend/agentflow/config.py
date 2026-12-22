@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator, model_validator
 
 from . import secret_store
 
@@ -204,6 +204,40 @@ class ZellijConfig(_Model):
     use_in_desktop: bool = Field(False, alias="useInDesktop")
 
 
+class JiraAutopilotRule(_Model):
+    # Text the name of the ticket's epic contains, ignoring case.
+    epic: str
+    # Project slugs: the one the work belongs to, then any others it may also need to change.
+    projects: list[str]
+    # Null = each project's own default base branch. A branch the ticket names wins over both.
+    base_branch: str | None = Field(None, alias="baseBranch")
+
+    @model_validator(mode="after")
+    def _complete(self) -> JiraAutopilotRule:
+        if not self.epic.strip() or not self.projects or not all(p.strip() for p in self.projects):
+            raise ValueError("Each rule needs an epic and at least one project")
+        return self
+
+
+class JiraAutopilotConfig(_Model):
+    """Which tickets autopilot picks up, and where their work goes. Only the desktop app uses it;
+    this backend reads the settings so both accept the same config.json."""
+
+    statuses: list[str] = Field(default_factory=lambda: ["To Do"])
+    issue_types: list[str] = Field(default_factory=lambda: ["Bug"], alias="issueTypes")
+    # Tickets with this label are left alone; null or empty = no such label.
+    skip_label: str | None = Field("no-agentflow", alias="skipLabel")
+    # Checked in order; the first match wins.
+    rules: list[JiraAutopilotRule] = Field(default_factory=list)
+
+    @field_validator("statuses", "issue_types")
+    @classmethod
+    def _named(cls, names: list[str]) -> list[str]:
+        if not names or not all(name.strip() for name in names):
+            raise ValueError("must list at least one name, none of them blank")
+        return names
+
+
 class JiraConfig(_Model):
     attachment_hosts: list[str] = Field(default_factory=lambda: ["api.media.atlassian.com"], alias="attachmentHosts")
     max_attachment_bytes: int = Field(20000000, alias="maxAttachmentBytes", ge=1)
@@ -239,6 +273,7 @@ class JiraConfig(_Model):
     pr_created_transition_status: str | None = Field("In Code Review", alias="prCreatedTransitionStatus")
     pr_created_transition_from_statuses: list[str] = Field(
         default_factory=lambda: ["*"], alias="prCreatedTransitionFromStatuses")
+    autopilot: JiraAutopilotConfig = Field(default_factory=JiraAutopilotConfig)
 
     @property
     def token(self) -> str | None:

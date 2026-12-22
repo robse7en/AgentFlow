@@ -198,6 +198,12 @@ impl JiraService {
             404 => {
                 return Err(JiraError(format!("Jira issue {} not found", path.split('/').nth(5).unwrap_or("unknown"))));
             }
+            // Jira says what is wrong with the request, e.g. a status name that does not exist.
+            400 => {
+                let reply: Value = serde_json::from_slice(&reply.body).unwrap_or_default();
+                let reason = reply["errorMessages"][0].as_str().map(|m| format!(": {m}")).unwrap_or_default();
+                return Err(JiraError(format!("Jira request failed (400){reason}")));
+            }
             status if status >= 300 => return Err(JiraError(format!("Jira request failed ({status})"))),
             _ => {}
         }
@@ -246,6 +252,23 @@ impl JiraService {
             }
         }
         Ok(results)
+    }
+    /// Up to `max` tickets matching `jql`, and whether Jira has more. Jira Cloud replaced the older
+    /// search endpoint; Server / Data Center only has that one.
+    pub async fn search_jql(&self, jql: &str, fields: &str, max: usize) -> Result<(Vec<Value>, bool), JiraError> {
+        let cloud = self.config.email.as_deref().is_some_and(|s| !s.is_empty());
+        let path = if cloud { "/rest/api/3/search/jql" } else { "/rest/api/2/search" };
+        let query = [("jql", jql.to_string()), ("fields", fields.into()), ("maxResults", max.to_string())];
+        let data = self.api("GET", path, &query, None).await?;
+        let Some(issues) = data["issues"].as_array().cloned() else {
+            return Err(JiraError("Jira returned an unreadable search result".into()));
+        };
+        let more = if cloud {
+            data["nextPageToken"].as_str().is_some_and(|token| !token.is_empty())
+        } else {
+            data["total"].as_u64().unwrap_or(0) > issues.len() as u64
+        };
+        Ok((issues, more))
     }
     pub async fn fetch_myself(&self) -> Result<String, JiraError> {
         let version = if self.config.email.as_deref().is_some_and(|s| !s.is_empty()) { 3 } else { 2 };

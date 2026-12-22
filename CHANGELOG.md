@@ -8,7 +8,9 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
-## Unreleased
+## 1.2.10 - 2026-12-23
+
+Source: the version commit tagged `v1.2.10` on `main`.
 
 - **Settings → Jira autopilot** has a second switch, off by default: autopilot also gives the final approval and opens a
   **draft** pull request. New test failures, high risk, open questions and blocking findings still stop it for you.

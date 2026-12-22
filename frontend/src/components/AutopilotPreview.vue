@@ -21,7 +21,7 @@ const check = async (): Promise<void> => {
 };
 
 const place = (target: AutopilotTarget): string => target.project ?? target.repository;
-const SOURCE = { ticket: 'named in the ticket', rule: 'from the rule', project: "the project's default" };
+const SOURCE = { ticket: 'named in the ticket', rule: 'from the rule', default: 'the default' };
 </script>
 
 <template>

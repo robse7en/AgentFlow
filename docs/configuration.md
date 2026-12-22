@@ -168,8 +168,9 @@ It looks for tickets assigned to you in an open sprint. The rest is set in `conf
   AgentFlow project slugs (the end of the project's address in AgentFlow). The first is where the work belongs; any
   others are repositories the ticket may also need to change.
 - **Base branch:** a branch the ticket's description names comes first, then the rule's `baseBranch`, then the
-  project's default. A name counts if it has a `/` (`release/candidate`) or is next to the word "branch"
-  (`the main branch`), and the repository has that branch. Run `git fetch` if a new branch isn't found.
+  project's default, or `main` if it has none. A name counts if it has a `/` (`release/candidate`) or is next to the
+  word "branch" (`the main branch`), and the repository has that branch. If the ticket names a branch that none of
+  the rule's repositories have, autopilot asks instead of using `main`. Run `git fetch` if the branch is new.
 - **No matching rule:** the ticket must name a branch that only one of your projects' repositories has.
 - **Anything unclear** is listed as a question to ask first, never guessed.
 

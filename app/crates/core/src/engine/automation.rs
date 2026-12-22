@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 const MAX_TICKETS: usize = 50;
+/// Used when neither the ticket, the rule nor the project names a base branch.
+const DEFAULT_BRANCH: &str = "main";
 /// Words that may stand between "branch" and its name, as in "branch from the `main`".
 const FILLERS: [&str; 9] = ["from", "off", "of", "is", "to", "and", "target", "the", "named"];
 
@@ -31,9 +33,9 @@ pub fn pickup_jql(settings: &JiraAutopilotConfig) -> String {
     jql + " ORDER BY Rank ASC"
 }
 
-/// The branches of `known` that `text` names: any containing "/", or a plain one next to the word
-/// "branch" (so "the main menu" does not name `main`). Links are ignored.
-pub fn stated_branches(text: &str, known: &[String]) -> Vec<String> {
+/// Each word of `text` that could be a branch name, and whether the word "branch" is next to it.
+/// Links are ignored.
+fn branch_words(text: &str) -> Vec<(&str, bool)> {
     let words: Vec<&str> = text
         .split_whitespace()
         .filter(|word| !word.contains("://"))
@@ -43,16 +45,30 @@ pub fn stated_branches(text: &str, known: &[String]) -> Vec<String> {
         .filter(|word| !word.is_empty())
         .collect();
     let is_branch = |word: &str| ["branch", "branches"].contains(&word.to_lowercase().as_str());
-    let mut found: Vec<String> = Vec::new();
-    for (index, word) in words.iter().enumerate() {
-        let Some(branch) = known.iter().find(|branch| branch.eq_ignore_ascii_case(word)) else { continue };
+    let beside = |index: usize| {
         let before = words[..index].iter().rev().find(|w| !FILLERS.contains(&w.to_lowercase().as_str()));
-        let beside = words.get(index + 1).is_some_and(|w| is_branch(w)) || before.is_some_and(|w| is_branch(w));
+        words.get(index + 1).is_some_and(|w| is_branch(w)) || before.is_some_and(|w| is_branch(w))
+    };
+    words.iter().enumerate().map(|(index, word)| (*word, beside(index))).collect()
+}
+
+/// The branches of `known` that `text` names: any containing "/", or a plain one next to the word
+/// "branch" (so "the main menu" does not name `main`).
+pub fn stated_branches(text: &str, known: &[String]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for (word, beside) in branch_words(text) {
+        let Some(branch) = known.iter().find(|branch| branch.eq_ignore_ascii_case(word)) else { continue };
         if (branch.contains('/') || beside) && !found.contains(branch) {
             found.push(branch.clone());
         }
     }
     found
+}
+
+/// A name with a "/" that `text` calls a branch and `known` lacks: mistyped, or not fetched yet.
+fn unknown_branch<'a>(text: &'a str, known: &[String]) -> Option<&'a str> {
+    let exists = |word: &str| known.iter().any(|branch| branch.eq_ignore_ascii_case(word));
+    branch_words(text).into_iter().find(|(word, beside)| *beside && word.contains('/') && !exists(word)).map(|(w, _)| w)
 }
 
 /// The first rule whose `epic` text is part of the ticket's epic name, ignoring case.
@@ -78,7 +94,7 @@ fn target(repository: &str, project: Option<&ProjectRow>, branch: &str, from: &s
 }
 
 /// One target per project of the rule, the main one first. The ticket's own branch wins over the
-/// rule's, which wins over the project's default.
+/// rule's, which wins over the project's default, which is `main` when not set.
 fn rule_targets(
     rule: &JiraAutopilotRule,
     text: &str,
@@ -86,6 +102,7 @@ fn rule_targets(
     branches: &Branches,
 ) -> Result<Vec<Value>, String> {
     let mut targets = Vec::new();
+    let mut all_known = Vec::new();
     for slug in &rule.projects {
         let project = projects
             .iter()
@@ -97,17 +114,21 @@ fn rule_targets(
             .ok_or_else(|| format!("Project {} has no default repository", project.name))?;
         let known = known(branches, repository)?;
         let stated = stated_branches(text, known);
-        let (branch, from) = match (stated.as_slice(), &rule.base_branch, &project.default_base_branch) {
-            ([only], _, _) => (only, "ticket"),
-            ([_, _, ..], _, _) => return Err(format!("The ticket names several branches: {}", stated.join(", "))),
-            ([], Some(branch), _) => (branch, "rule"),
-            ([], None, Some(branch)) => (branch, "project"),
-            ([], None, None) => return Err(format!("Project {} has no default base branch", project.name)),
+        let default = project.default_base_branch.as_deref().unwrap_or(DEFAULT_BRANCH);
+        let (branch, from) = match (stated.as_slice(), rule.base_branch.as_deref()) {
+            ([only], _) => (only.as_str(), "ticket"),
+            ([_, _, ..], _) => return Err(format!("The ticket names several branches: {}", stated.join(", "))),
+            ([], Some(branch)) => (branch, "rule"),
+            ([], None) => (default, "default"),
         };
-        if !known.contains(branch) {
+        if !known.iter().any(|name| name == branch) {
             return Err(format!("{repository} has no branch {branch}"));
         }
         targets.push(target(repository, Some(project), branch, from));
+        all_known.extend_from_slice(known);
+    }
+    if let Some(branch) = unknown_branch(text, &all_known) {
+        return Err(format!("The ticket names the branch {branch}, which the rule's repositories do not have"));
     }
     Ok(targets)
 }
@@ -130,7 +151,7 @@ fn stated_target(
         None => "The ticket has no epic".into(),
     };
     match found.as_slice() {
-        [] => Err(format!("{no_rule}, and the ticket does not name a known branch")),
+        [] => Err(format!("{no_rule}, so the repository is not known")),
         [(repository, branch)] => {
             let mut using = projects.iter().filter(|p| p.default_repository_path.as_deref() == Some(repository));
             let project = using.next().filter(|_| using.next().is_none());

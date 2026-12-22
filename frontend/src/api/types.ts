@@ -556,7 +556,7 @@ export interface AutopilotTarget {
   project: string | null
   projectRelativePath: string | null
   baseBranch: string
-  branchFrom: 'ticket' | 'rule' | 'project'
+  branchFrom: 'ticket' | 'rule' | 'default'
 }
 
 /** What Jira autopilot would pick up. A ticket with a `problem` has no targets. */

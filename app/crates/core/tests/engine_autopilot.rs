@@ -170,7 +170,7 @@ async fn test_a_rule_lists_the_main_repository_and_the_others_it_may_change() {
     assert_eq!(ticket["hasTask"], false);
     let target = |repository: &str, project: &str| {
         json!({"repository": repository, "project": project, "projectRelativePath": null, "baseBranch": "main",
-            "branchFrom": "project"})
+            "branchFrom": "default"})
     };
     assert_eq!(ticket["targets"], json!([target("/portal", "Portal"), target("/shared", "Shared API")]));
     let calls = jira.calls.lock().unwrap();
@@ -200,6 +200,42 @@ async fn test_the_tickets_branch_wins_over_the_rules_which_wins_over_the_project
 }
 
 #[tokio::test]
+async fn test_a_ticket_that_names_no_branch_uses_main_even_if_the_project_has_no_default() {
+    let rules = vec![rule("Portal", &["portal"], None)];
+    let (h, _) = harness(rules, vec![ticket("EX-1", Some("Portal"), "The fee and/or total is wrong.")]).await;
+    h.engine
+        .db
+        .session(|tx| tx.execute("UPDATE projects SET default_base_branch = NULL WHERE slug = 'portal'", []))
+        .unwrap();
+    branches(&h, &["main", "release/candidate"], &["main"]);
+
+    let found = preview(&h).await;
+
+    assert_eq!(found["tickets"][0]["problem"], Value::Null);
+    assert_eq!(found["tickets"][0]["targets"][0]["baseBranch"], "main");
+}
+
+/// Falling back to main here would quietly ignore what the ticket asked for.
+#[tokio::test]
+async fn test_a_named_branch_that_does_not_exist_is_a_problem_not_main() {
+    let rules = vec![rule("Portal", &["portal"], None), rule("Both", &["portal", "shared-api"], None)];
+    let tickets = vec![
+        ticket("EX-1", Some("Portal"), "Target the release/shared branch."),
+        ticket("EX-2", Some("Both"), "Target the release/shared branch."),
+    ];
+    let (h, _) = harness(rules, tickets).await;
+    branches(&h, &["main"], &["main", "release/shared"]);
+
+    let found = preview(&h).await;
+
+    let problem = "The ticket names the branch release/shared, which the rule's repositories do not have";
+    assert_eq!(found["tickets"][0]["problem"], problem);
+    // One of the two has it, so it is not a mistake: the other keeps its default.
+    let targets = &found["tickets"][1]["targets"];
+    assert_eq!((&targets[0]["baseBranch"], &targets[1]["baseBranch"]), (&json!("main"), &json!("release/shared")));
+}
+
+#[tokio::test]
 async fn test_without_a_rule_the_ticket_must_name_a_branch_only_one_repository_has() {
     let tickets = vec![
         ticket("EX-1", Some("Reports"), "Target the release/candidate branch."),
@@ -216,8 +252,8 @@ async fn test_without_a_rule_the_ticket_must_name_a_branch_only_one_repository_h
     assert_eq!(found["tickets"][0]["targets"][0]["project"], "Shared API");
     for (index, problem) in [
         (1, "No rule matches the epic \"Reports\", and the ticket could mean main in /portal or main in /shared"),
-        (2, "No rule matches the epic \"Reports\", and the ticket does not name a known branch"),
-        (3, "The ticket has no epic, and the ticket does not name a known branch"),
+        (2, "No rule matches the epic \"Reports\", so the repository is not known"),
+        (3, "The ticket has no epic, so the repository is not known"),
     ] {
         assert_eq!(found["tickets"][index]["problem"], problem);
         assert_eq!(found["tickets"][index]["targets"], json!([]));

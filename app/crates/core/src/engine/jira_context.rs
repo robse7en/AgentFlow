@@ -26,7 +26,8 @@ impl Engine {
         }
         let result = match self.jira_service() {
             Ok(Some(service)) => {
-                service.sync_ticket(&state.task.jira_key, &Path::new(&state.task.task_dir).join("context"), false).await
+                let ticket = self.ticket_key(&state.task.jira_key);
+                service.sync_ticket(&ticket, &Path::new(&state.task.task_dir).join("context"), false).await
             }
             Ok(None) => return,
             Err(error) => Err(error),
@@ -51,7 +52,8 @@ impl Engine {
         }
         let result = match self.jira_service() {
             Ok(Some(service)) => {
-                service.transition_to(&state.task.jira_key, target, &config.jira.auto_transition_from_statuses).await
+                let ticket = self.ticket_key(&state.task.jira_key);
+                service.transition_to(&ticket, target, &config.jira.auto_transition_from_statuses).await
             }
             Ok(None) => return,
             Err(error) => Err(error),
@@ -75,7 +77,8 @@ impl Engine {
         }
         let result = match self.jira_service() {
             Ok(Some(service)) => {
-                service.transition(key, target, &config.jira.pr_created_transition_from_statuses).await
+                let ticket = self.ticket_key(key);
+                service.transition(&ticket, target, &config.jira.pr_created_transition_from_statuses).await
             }
             Ok(None) => return,
             Err(error) => Err(error),

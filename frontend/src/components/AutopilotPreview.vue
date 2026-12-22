@@ -25,11 +25,11 @@ const SOURCE = { ticket: 'named in the ticket', rule: 'from the rule', default: 
 </script>
 
 <template>
-    <div v-if="store.config?.jira.enabled" class="panel">
-        <h3>Jira autopilot <span class="hint">dry run</span></h3>
-        <p class="small muted">Lists the tickets autopilot would pick up, and where it would do the work. It only reads:
-            no task is created and nothing changes in Jira. Set the statuses, ticket types and rules in
-            <span class="mono">jira.autopilot</span> in config.json, then reload the configuration.</p>
+    <div>
+        <h4>What it would pick up</h4>
+        <p class="small muted">Lists the matching tickets and where autopilot would do the work. It only reads. Set the
+            statuses, ticket types and rules in <span class="mono">jira.autopilot</span> in config.json, then reload
+            the configuration.</p>
         <button type="button" :disabled="busy" @click="check">{{ busy ? 'Checking Jira…' : 'Check now' }}</button>
         <p v-if="error" class="alert error" role="alert">{{ error }}</p>
         <div v-if="preview" class="result" role="status">
@@ -38,7 +38,7 @@ const SOURCE = { ticket: 'named in the ticket', rule: 'from the rule', default: 
                 <thead><tr><th>Ticket</th><th>Epic</th><th>Where the work would go</th></tr></thead>
                 <tbody>
                     <tr v-for="ticket in preview.tickets" :key="ticket.key">
-                        <td><a :href="jiraTicketUrl(store.config.jiraBaseUrl, ticket.key) ?? undefined" target="_blank"
+                        <td><a :href="jiraTicketUrl(store.config?.jiraBaseUrl, ticket.key) ?? undefined" target="_blank"
                             rel="noreferrer">{{ ticket.key }}</a> {{ ticket.summary }}
                             <div class="small muted">{{ ticket.issueType }} · {{ ticket.status }}<template
                                 v-if="ticket.hasTask"> · already has a task</template></div></td>

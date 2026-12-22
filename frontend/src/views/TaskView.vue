@@ -92,7 +92,7 @@ const totalUsageLabel = computed(() => {
     return hasUsage(usage) ? usageHeadline(usage, usdToNzdRate.value) : null;
 });
 const jiraUrl = computed(() => task.value?.taskSource === 'local'
-    ? null : jiraTicketUrl(configStore.config?.jiraBaseUrl, props.jiraKey));
+    ? null : jiraTicketUrl(configStore.config?.jiraBaseUrl, task.value?.autopilot?.ticketKey ?? props.jiraKey));
 const selectedNode = computed(() => task.value?.nodes.find((node) => node.key === selected.value) ?? null);
 // A status message the backend also logged as a warning (e.g. a base branch that couldn't be
 // fetched from origin) reads as one, whatever the task's status.
@@ -397,6 +397,8 @@ const taskMenuItems = computed<MenuItem[]>(() => {
     const removeBlocked = !removable.value || operationRunning.value;
     return [
         { label: 'Move to project…', disabled: operationRunning.value, run: () => { movingProject.value = true; } },
+        ...(task.value.autopilot?.active
+            ? [{ label: 'Take over from autopilot', disabled: actionBusy.value, run: () => void takeOver() }] : []),
         { label: 'Cancel task', danger: true, disabled: !cancellable.value, hint: cancellable.value ? undefined : 'Already finished',
           run: () => { confirmingCancel.value = true; } },
         task.value.archivedAt
@@ -408,11 +410,15 @@ const taskMenuItems = computed<MenuItem[]>(() => {
     ];
 });
 
-const setArchived = async (archived: boolean): Promise<void> => {
+const setArchived = (archived: boolean): Promise<void> =>
+    runMenuAction(() => (archived ? store.archiveTask(props.jiraKey) : store.unarchiveTask(props.jiraKey)));
+const takeOver = (): Promise<void> => runMenuAction(() => store.releaseAutopilot(props.jiraKey));
+
+const runMenuAction = async (action: () => Promise<unknown>): Promise<void> => {
     actionBusy.value = true;
     notice.value = null;
     try {
-        await (archived ? store.archiveTask(props.jiraKey) : store.unarchiveTask(props.jiraKey));
+        await action();
     } catch (cause) {
         notice.value = (cause as Error).message;
     } finally {
@@ -507,6 +513,7 @@ watch(() => route.query.node, (key) => {
           <span class="status-pill" :class="nextStep ? 'attention' : statusTone(task.status)"><i class="pulse-dot" />{{ phaseLabel(task) }}</span>
           <span v-if="leftover" class="status-pill attention" :title="`Merged, but ${leftover} still on disk. Use Clean up worktree to remove it.`">Not cleaned up</span>
           <span v-if="task.archivedAt" class="status-pill">Archived</span>
+          <span v-if="task.autopilot?.active" class="status-pill" title="Started by Jira autopilot, which approves the requirements when the Architect has no open questions. Final approval is yours.">Autopilot</span>
           <button type="button" class="project-chip" :title="'Move to another project'" @click="movingProject = true">
             <i v-if="taskProject" class="project-dot" :style="{ '--dot': projectColor(taskProject.color) }" aria-hidden="true" />
             <i v-else class="project-dot none" aria-hidden="true" />

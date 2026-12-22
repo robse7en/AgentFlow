@@ -13,6 +13,7 @@ pub mod auth;
 pub mod config;
 pub mod fs;
 pub mod instructions;
+pub mod jira_autopilot;
 pub mod jira_settings;
 pub mod projects;
 pub mod tasks;
@@ -234,7 +235,9 @@ pub fn router_with_ui(app: Arc<App>, dist: Option<PathBuf>) -> Router {
         .route("/api/ws", get(websocket))
         .route("/api/config", get(config::get_config))
         .route("/api/jira/search", get(tasks::jira_search))
+        .route("/api/jira/autopilot", get(jira_autopilot::status).put(jira_autopilot::switch))
         .route("/api/jira/autopilot/preview", get(tasks::jira_autopilot_preview))
+        .route("/api/jira/autopilot/tickets/{ticket_key}", axum::routing::delete(jira_autopilot::forget))
         .route("/api/config/reload", post(config::reload))
         .route("/api/config/default-repository", put(config::set_default_repository))
         .route("/api/config/exchange-rate", put(config::set_exchange_rate))
@@ -255,6 +258,7 @@ pub fn router_with_ui(app: Arc<App>, dist: Option<PathBuf>) -> Router {
         .route("/api/projects/{project_id}/instructions", get(instructions::project))
         .route("/api/projects/{project_id}/instructions/{role}", put(instructions::save_project))
         .route("/api/tasks/{jira_key}/cancel", post(tasks::cancel_task))
+        .route("/api/tasks/{jira_key}/autopilot/release", post(jira_autopilot::release))
         .route("/api/tasks/{jira_key}/archive", post(tasks::archive_task))
         .route("/api/tasks/{jira_key}/unarchive", post(tasks::unarchive_task))
         .route("/api/tasks/{jira_key}/project", put(projects::set_task_project))

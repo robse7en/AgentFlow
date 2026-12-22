@@ -17,8 +17,8 @@ use super::store::TaskState;
 use super::{Engine, WorkflowError};
 use crate::db::table::{self, Tracked};
 use crate::db::{
-    AgentSessionRow, DbTime, DeletedRunSpendRow, ImplementationWorkItemRow, Json, NodeRunRow, ProjectRow,
-    RunEvidenceRow, TaskRow, WorkflowNodeRow,
+    AgentSessionRow, AutopilotTaskRow, DbTime, DeletedRunSpendRow, ImplementationWorkItemRow, Json, NodeRunRow,
+    ProjectRow, RunEvidenceRow, TaskRow, WorkflowNodeRow,
 };
 use crate::git::GitError;
 use crate::paths::{py_str, resolve, same_path};
@@ -210,6 +210,16 @@ impl Engine {
     }
 
     pub async fn create_task(&self, request: CreateTaskRequest) -> Result<Value, WorkflowError> {
+        self.create_task_for(request, None).await
+    }
+
+    /// `autopilot_ticket`: the Jira ticket autopilot creates this task for. The task is marked as
+    /// autopilot's in the same transaction that creates it.
+    pub(super) async fn create_task_for(
+        &self,
+        request: CreateTaskRequest,
+        autopilot_ticket: Option<&str>,
+    ) -> Result<Value, WorkflowError> {
         let key = request.jira_key.clone();
         let lock = self.lock(&key);
         let _held = lock.lock().await;
@@ -269,7 +279,8 @@ impl Engine {
             match self.jira_service() {
                 Ok(Some(service)) => {
                     self.step(&key, "Syncing the Jira ticket");
-                    Some(service.sync_ticket(&key, &workspace.context_dir, true).await)
+                    let ticket = autopilot_ticket.unwrap_or(&key);
+                    Some(service.sync_ticket(ticket, &workspace.context_dir, true).await)
                 }
                 Ok(None) => None,
                 Err(error) => Some(Err(error)),
@@ -375,7 +386,15 @@ impl Engine {
                 Err(error) => state.log(format!("Could not sync Jira ticket context: {error}"), None, "warning", None),
             }
         }
-        self.db.session(|tx| state.flush(tx))?;
+        if let Some(ticket) = autopilot_ticket {
+            state.info(format!("Created by autopilot for Jira ticket {ticket}"));
+        }
+        self.db.session(|tx| -> rusqlite::Result<()> {
+            state.flush(tx)?;
+            let Some(ticket) = autopilot_ticket else { return Ok(()) };
+            let (uid, ticket_key) = (crate::db::new_uid(), ticket.to_string());
+            table::insert(tx, &mut AutopilotTaskRow { uid, task_id: state.task.id, ticket_key, released_at: None })
+        })?;
         drop(projects_held);
 
         self.step(&key, "Opening the terminal session");

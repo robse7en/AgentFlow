@@ -7,6 +7,21 @@
 #[rustfmt::skip] // generated; regenerating must not leave formatting changes
 pub const TABLES: &[(&str, &[&str])] = &[
     (
+        "autopilot_tickets",
+        &[
+            r#"CREATE TABLE autopilot_tickets (
+	ticket_key VARCHAR(64) NOT NULL,
+	state VARCHAR(16) NOT NULL,
+	problem TEXT,
+	targets JSON NOT NULL,
+	linked JSON,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (ticket_key)
+)"#,
+        ],
+    ),
+    (
         "deleted_run_spend",
         &[
             r#"CREATE TABLE deleted_run_spend (
@@ -131,6 +146,21 @@ pub const TABLES: &[(&str, &[&str])] = &[
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 )"#,
             r#"CREATE INDEX ix_agent_sessions_task_id ON agent_sessions (task_id)"#,
+        ],
+    ),
+    (
+        "autopilot_tasks",
+        &[
+            r#"CREATE TABLE autopilot_tasks (
+	uid VARCHAR(36) NOT NULL,
+	task_id INTEGER NOT NULL,
+	ticket_key VARCHAR(64) NOT NULL,
+	released_at DATETIME,
+	PRIMARY KEY (uid),
+	UNIQUE (task_id),
+	FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE
+)"#,
+            r#"CREATE INDEX ix_autopilot_tasks_ticket_key ON autopilot_tasks (ticket_key)"#,
         ],
     ),
     (

@@ -285,6 +285,28 @@ impl HarnessAdapter {
         std::iter::once(exe).chain(self.config.args.iter().cloned()).collect()
     }
 
+    /// This harness for a task nobody watches: no connected services (MCP servers) at all, and no
+    /// `gh`, `git push` or cloud agents. None when that cannot be promised: only Claude Code has both switches, and
+    /// a configured `--mcp-config` would still load its servers. The shell rules match commands as
+    /// they are typed, so they stop ordinary use, not a determined workaround.
+    pub fn unattended(&self) -> Option<HarnessAdapter> {
+        if self.kind != HarnessKind::Claude || self.config.args.iter().any(|arg| arg.starts_with("--mcp-config")) {
+            return None;
+        }
+        let blocked = ["gh", "gh *", "gh.exe *", "git push", "git push *", "git.exe push", "git.exe push *"];
+        // RemoteTrigger starts cloud agents, which have the account's connected services.
+        let rules: Vec<String> = ["Bash", "PowerShell"]
+            .iter()
+            .flat_map(|tool| blocked.map(|command| format!("{tool}({command})")))
+            .chain(["RemoteTrigger".to_string()])
+            .collect();
+        let mut adapter = self.clone();
+        adapter.config.args.push("--strict-mcp-config".into());
+        // One argument: the flag takes a list, and would swallow the ones after it.
+        adapter.config.args.push(format!("--disallowedTools={}", rules.join(",")));
+        Some(adapter)
+    }
+
     /// Python's truthiness: an empty model or reasoning is the same as none.
     pub fn option_args(&self, model: Option<&str>, reasoning: Option<&str>) -> Vec<String> {
         let model = model.filter(|m| !m.is_empty());

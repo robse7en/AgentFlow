@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::activity;
+use super::autopilot::unrestricted;
 use super::lifecycle::{AgentOverride, untracked_tab};
 use super::prompts::{self, PromptContext};
 use super::rules;
@@ -144,6 +145,9 @@ pub fn py_repr(text: &str) -> String {
     out.push(quote);
     out
 }
+
+/// Shown on a stage that had to wait for a slot; autopilot starts its own tasks' again.
+pub(super) const CAPACITY_MESSAGE: &str = "Global agent capacity reached; start again when a slot is free";
 
 impl Engine {
     /// The task's terminal session, and the tab a node's agent runs in (when it has a role).
@@ -352,17 +356,9 @@ impl Engine {
             return Ok(None);
         }
         let _launching = self.launch_lock.lock().await;
-        let config = self.config();
         let mut reason: Option<String> = None;
-        let busy = [NodeState::Running, NodeState::WaitingForUser, NodeState::Interrupted];
-        let placeholders = busy.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(", ");
-        let active: i64 = self.db.session(|tx| {
-            tx.query_row(&format!("SELECT COUNT(*) FROM node_runs WHERE state IN ({placeholders})"), [], |row| {
-                row.get(0)
-            })
-        })?;
-        if active >= config.workflow.max_concurrent_agents {
-            reason = Some("Global agent capacity reached; start again when a slot is free".into());
+        if !self.agent_slot_free()? {
+            reason = Some(CAPACITY_MESSAGE.into());
         }
         let cfg = self.agent_config(state, index);
         let billing = cfg["billingMode"].as_str().unwrap_or_default().to_string();
@@ -403,6 +399,17 @@ impl Engine {
         let run_id = self.start_agent_run_unlocked(state, index).await?;
         self.db.session(|tx| state.flush(tx))?;
         Ok(Some(run_id))
+    }
+
+    pub(super) fn agent_slot_free(&self) -> Result<bool, WorkflowError> {
+        let busy = [NodeState::Running, NodeState::WaitingForUser, NodeState::Interrupted];
+        let placeholders = busy.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(", ");
+        let active: i64 = self.db.session(|tx| {
+            tx.query_row(&format!("SELECT COUNT(*) FROM node_runs WHERE state IN ({placeholders})"), [], |row| {
+                row.get(0)
+            })
+        })?;
+        Ok(active < self.config().workflow.max_concurrent_agents)
     }
 
     /// Whether AgentFlow reads transcripts of the harness configured under `key`: by its type, as the
@@ -462,7 +469,11 @@ impl Engine {
                 "Harness '{harness_key}' is unavailable ({why}). Choose another harness in the node configuration."
             )));
         }
-        let adapter: HarnessAdapter = registry.get(&harness_key).map_err(WorkflowError::conflict)?.clone();
+        let mut adapter: HarnessAdapter = registry.get(&harness_key).map_err(WorkflowError::conflict)?.clone();
+        let autopilot = self.autopilot_task(state.task.id)?;
+        if autopilot.is_some() {
+            adapter = adapter.unattended().ok_or_else(|| WorkflowError::conflict(unrestricted(&harness_key)))?;
+        }
         let session_name = state.task.zellij_session_name.clone();
         self.terminals.ensure_session(&session_name).await.map_err(terminal_conflict)?;
 
@@ -566,7 +577,11 @@ impl Engine {
 
         let mut prompt_text = self.build_prompt(state, index, run_id, &run_dir)?;
         // Composed untouched: it quotes agent-written text, which must not get flowctl run ids inserted.
-        let attempt_text = attempt.as_ref().map(|a| format!("\n{}", prompts::previous_attempt(a))).unwrap_or_default();
+        let mut attempt_text =
+            attempt.as_ref().map(|a| format!("\n{}", prompts::previous_attempt(a))).unwrap_or_default();
+        if let Some(marker) = &autopilot {
+            attempt_text += &self.autopilot_briefing(state, &node_key, marker)?;
+        }
         // Which Jira sync this Architect is shown; recorded only once it has actually launched, so
         // the next prompt's "new since your last run" is measured from what it really saw.
         let jira_generation = [spec::ARCHITECT, spec::FINAL_ARCHITECT]

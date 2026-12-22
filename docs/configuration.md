@@ -143,16 +143,46 @@ for Server/Data Center, leave `email` unset and put a Personal Access Token in `
 Bearer token instead). The token is only ever read by the backend — it is never sent to the browser
 UI or to any harness.
 
-### Jira autopilot (dry run, desktop app only)
+### Jira autopilot (desktop app only)
 
-Autopilot will take tickets from your current sprint to a draft pull request on its own. So far there is only a
-dry run: **Settings → Jira autopilot → Check now** lists the tickets it would pick up, and the repository and base
-branch it would use. It creates no task and changes nothing in Jira.
+Autopilot starts tasks for the bugs assigned to you in the current sprint and approves their requirements when the
+Architect has no open questions. **Final approval is always yours**, and you still open the pull request. It is off
+until you turn it on in **Settings → Jira autopilot**, and it only works while the desktop app is open.
+
+**Check now** on the same page is a dry run: it lists the tickets autopilot would pick up, and the repository and
+base branch it would use. It creates no task and changes nothing in Jira.
+
+What autopilot does:
+
+- It looks at Jira every two minutes and starts tickets in the sprint's order, up to two tasks at a time. A task that
+  waits for your approval does not count; one that failed does, until you deal with it.
+- It starts each ticket once. If the task could not be created, or you deleted it, the ticket stays listed in Settings
+  with **Allow again**. A ticket you already made a task for is left alone, and so are that task's approvals.
+- If the Architect has open questions, the task waits at the requirements approval like any other. **Request changes**
+  with your answers sends it back to the Architect, and autopilot carries on from there.
+- If the rule lists more repositories and the Architect says the ticket needs them, each gets a linked task named after
+  the ticket and the project (`ABC-123-SHARED-API`), once the first task's requirements are approved. A task you
+  took over gets none.
+- It hands a task back to you when its ticket is closed, gets the `skipLabel` or is no longer assigned to you.
+  **Take over from autopilot** in the task's menu does the same. Turning autopilot off stops all of the above; agents
+  already running finish their stage.
+
+Nobody checks a ticket before its agents run, so they work with less access, for as long as the task exists:
+
+- They run without any MCP servers, so not Jira, Confluence, GitHub or Slack, and can't start cloud agents that
+  have them. The Architect works from the copy of the ticket, comments and attachments that AgentFlow makes; linked
+  pages and tickets are not included.
+- Commands starting with `gh` or `git push` are refused. These rules match the command as typed. They stop ordinary
+  use, not an agent set on getting around them, and agents still run as you.
+- Only Claude Code can be limited like this. Autopilot can't be turned on while a stage uses another harness or one
+  with `--mcp-config` in its `args`, and a task set to one later fails to start that stage. The Python web backend
+  can't limit its agents either, so it refuses to start them.
 
 It looks for tickets assigned to you in an open sprint. The rest is set in `config.json`:
 
 ```json
 "autopilot": {
+  "enabled": false,
   "statuses": ["To Do"],
   "issueTypes": ["Bug"],
   "skipLabel": "no-agentflow",
@@ -170,9 +200,9 @@ It looks for tickets assigned to you in an open sprint. The rest is set in `conf
 - **Base branch:** a branch the ticket's description names comes first, then the rule's `baseBranch`, then the
   project's default, or `main` if it has none. A name counts if it has a `/` (`release/candidate`) or is next to the
   word "branch" (`the main branch`), and the repository has that branch. If the ticket names a branch that none of
-  the rule's repositories have, autopilot asks instead of using `main`. Run `git fetch` if the branch is new.
+  the rule's repositories have, autopilot does not start it. Run `git fetch` if the branch is new.
 - **No matching rule:** the ticket must name a branch that only one of your projects' repositories has.
-- **Anything unclear** is listed as a question to ask first, never guessed.
+- **Anything unclear** is not started. **Check now** says what is missing.
 
 Epic names come from Jira Cloud's parent field, so on Server/Data Center rules don't match. AgentFlow 1.2.7 and
 earlier refuse a `config.json` that contains `autopilot`: remove it before going back to one.

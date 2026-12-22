@@ -1,0 +1,78 @@
+<script lang="ts" setup>
+import { onMounted, ref } from 'vue';
+import { api } from '@/api/client';
+import { useConfigStore } from '@/stores/config';
+import { STATUS_LABELS } from '@/taskPresentation';
+import AutopilotPreview from '@/components/AutopilotPreview.vue';
+import type { AutopilotStatus } from '@/api/types';
+
+const store = useConfigStore();
+const status = ref<AutopilotStatus | null>(null);
+const busy = ref(false);
+const error = ref('');
+
+const run = async (work: () => Promise<AutopilotStatus>): Promise<void> => {
+    busy.value = true;
+    error.value = '';
+    try {
+        status.value = await work();
+    } catch (cause) {
+        error.value = cause instanceof Error ? cause.message : String(cause);
+    } finally { busy.value = false; }
+};
+
+const flip = (event: Event): Promise<void> => {
+    const box = event.target as HTMLInputElement;
+    const wanted = box.checked;
+    // The box shows the saved state until the change is saved.
+    box.checked = !wanted;
+    return run(() => api.setAutopilot(wanted));
+};
+
+const outcome = (ticket: AutopilotStatus['tickets'][number]): string => {
+    if (ticket.problem) return ticket.problem;
+    if (ticket.state === 'STARTING') return 'Creating the task…';
+    return ticket.tasks.length ? '' : 'Its task was deleted';
+};
+
+onMounted(() => run(api.autopilotStatus));
+</script>
+
+<template>
+    <div v-if="store.config?.jira.enabled" class="panel">
+        <h3>Jira autopilot</h3>
+        <p class="small muted">While the desktop app is open, autopilot starts tasks for the matching bugs in your
+            current sprint<template v-if="status">, up to {{ status.limit }} at a time</template>. It approves the
+            requirements itself when the Architect has no open questions; otherwise the task waits for you. Final
+            approval is always yours. Its agents have no Jira, Confluence or other connected services.</p>
+        <label class="choice"><input type="checkbox" :checked="status?.enabled" :disabled="busy || !status"
+            @change="flip" /> Start matching tickets automatically</label>
+        <p v-if="error" class="alert error" role="alert">{{ error }}</p>
+        <p v-if="status?.enabled && status.problem" class="alert warn">Last check failed: {{ status.problem }}</p>
+        <table v-if="status?.tickets.length">
+            <thead><tr><th>Ticket</th><th>Tasks</th><th></th></tr></thead>
+            <tbody>
+                <tr v-for="ticket in status.tickets" :key="ticket.key">
+                    <td>{{ ticket.key }}</td>
+                    <td>
+                        <div v-for="task in ticket.tasks" :key="task.jiraKey">
+                            <RouterLink :to="{ name: 'task', params: { jiraKey: task.jiraKey } }">{{ task.jiraKey }}</RouterLink>
+                            <span class="small muted">{{ ' ' + STATUS_LABELS[task.status] }}{{ task.active ? '' : ' · handed back to you' }}</span>
+                        </div>
+                        {{ outcome(ticket) }}
+                    </td>
+                    <td><button v-if="!ticket.tasks.length && ticket.state !== 'STARTING'" type="button" :disabled="busy"
+                        @click="run(() => api.forgetAutopilotTicket(ticket.key))">Allow again</button></td>
+                </tr>
+            </tbody>
+        </table>
+        <AutopilotPreview />
+    </div>
+</template>
+
+<style scoped>
+.choice { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; }
+.choice input { width: auto; }
+table { margin-bottom: 1.2rem; }
+td { vertical-align: top; }
+</style>

@@ -342,3 +342,29 @@ row! {
         updated_at: DbTime,
     }
 }
+
+row! {
+    /// A Jira ticket autopilot picked up. It outlives its tasks, so a deleted one is not started again.
+    AutopilotTicketRow = "autopilot_tickets" {
+        ticket_key: String,
+        state: String,
+        problem: Option<String>,
+        /// Where the work may go, the main repository first.
+        targets: Json,
+        /// The targets still to get a linked task; null until the main task's requirements are approved.
+        linked: Json,
+        created_at: DbTime,
+        updated_at: DbTime,
+    }
+}
+
+row! {
+    /// Marks a task autopilot created, with its ticket: a linked task's own key is not a Jira key.
+    AutopilotTaskRow = "autopilot_tasks" {
+        uid: String,
+        task_id: i64,
+        ticket_key: String,
+        /// Set when the task's approvals went back to the human; its agents stay restricted.
+        released_at: Option<DbTime>,
+    }
+}

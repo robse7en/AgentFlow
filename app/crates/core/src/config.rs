@@ -472,6 +472,8 @@ pub struct JiraConfig {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct JiraAutopilotConfig {
+    /// Start tasks for matching tickets while the desktop app is open.
+    pub enabled: bool,
     pub statuses: Vec<String>,
     #[serde(alias = "issue_types")]
     pub issue_types: Vec<String>,
@@ -485,6 +487,7 @@ pub struct JiraAutopilotConfig {
 impl Default for JiraAutopilotConfig {
     fn default() -> Self {
         JiraAutopilotConfig {
+            enabled: false,
             statuses: vec!["To Do".into()],
             issue_types: vec!["Bug".into()],
             skip_label: Some("no-agentflow".into()),

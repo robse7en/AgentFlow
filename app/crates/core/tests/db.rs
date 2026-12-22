@@ -4,9 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use agentflow_core::db::{
-    AgentAccessRow, AgentQuestionRow, AgentSessionRow, ChatThreadRow, Database, DbError, DbTime, DeletedRunSpendRow,
-    ImplementationWorkItemRow, Json, NodeRunRow, ProcessLeaseRow, ProjectRow, RequirementsApprovalRow,
-    ReviewFindingRow, RunEvidenceRow, TaskArtifactRow, TaskRow, WorkflowEventRow, WorkflowNodeRow, table,
+    AgentAccessRow, AgentQuestionRow, AgentSessionRow, AutopilotTaskRow, AutopilotTicketRow, ChatThreadRow, Database,
+    DbError, DbTime, DeletedRunSpendRow, ImplementationWorkItemRow, Json, NodeRunRow, ProcessLeaseRow, ProjectRow,
+    RequirementsApprovalRow, ReviewFindingRow, RunEvidenceRow, TaskArtifactRow, TaskRow, WorkflowEventRow,
+    WorkflowNodeRow, table,
 };
 
 #[test]
@@ -194,6 +195,8 @@ fn read_everything(db: &Database) -> Vec<(String, usize)> {
             ),
             (ChatThreadRow::TABLE.into(), read(tx, ChatThreadRow::TABLE, ChatThreadRow::from_row)),
             (ProjectRow::TABLE.into(), read(tx, ProjectRow::TABLE, ProjectRow::from_row)),
+            (AutopilotTicketRow::TABLE.into(), read(tx, AutopilotTicketRow::TABLE, AutopilotTicketRow::from_row)),
+            (AutopilotTaskRow::TABLE.into(), read(tx, AutopilotTaskRow::TABLE, AutopilotTaskRow::from_row)),
         ])
     })
     .unwrap()

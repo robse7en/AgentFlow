@@ -10,9 +10,12 @@ shown below. Tags must be pushed separately to share them with other checkouts.
 
 ## Unreleased
 
-- **Settings → Jira autopilot** (desktop app) is a dry run of the coming autopilot: it lists the bugs in your current
-  sprint it would pick up, with the repository and base branch for each, or what it would have to ask. It only
-  reads. Rules go in `jira.autopilot` in `config.json`; versions up to 1.2.7 refuse a file with that setting.
+- **Settings → Jira autopilot** (desktop app, off by default) starts tasks for the matching bugs in your current sprint,
+  up to two at a time, and approves their requirements when the Architect has no open questions. Final approval stays
+  with you. Its agents run on Claude Code without MCP servers, `gh` or `git push`. **Check now** lists what it would
+  pick up without starting anything.
+- Rules for repositories and branches go in `jira.autopilot` in `config.json`; versions up to 1.2.7 refuse a file with
+  that setting.
 
 ## 1.2.8 - 2026-12-22
 

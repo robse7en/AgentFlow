@@ -290,6 +290,8 @@ export interface TaskSummary {
     attention?: { nodeKey: string; label: string; state: NodeState; since: string | null;
         questions: number; action: string }[];
     totalUsage?: UsageSummary | null;
+    /** Only on a task autopilot created. `active`: it still gives the requirements approval. */
+    autopilot?: { ticketKey: string; active: boolean };
   jiraKey: string
   jiraTitle: string | null
   status: TaskStatus
@@ -557,6 +559,20 @@ export interface AutopilotTarget {
   projectRelativePath: string | null
   baseBranch: string
   branchFrom: 'ticket' | 'rule' | 'default'
+}
+
+/** Jira autopilot's switch and the tickets it picked up. `running`: its loop runs (desktop app). */
+export interface AutopilotStatus {
+  enabled: boolean
+  running: boolean
+  limit: number
+  problem: string | null
+  tickets: {
+    key: string
+    state: 'STARTING' | 'STARTED' | 'STOPPED'
+    problem: string | null
+    tasks: { jiraKey: string; status: TaskStatus; active: boolean }[]
+  }[]
 }
 
 /** What Jira autopilot would pick up. A ticket with a `problem` has no targets. */

@@ -27,6 +27,7 @@ from ..database.database import Database
 from ..database.models import (
     AgentQuestion,
     AgentAccess,
+    AutopilotTask,
     ProcessLease,
     AgentSession,
     NodeRun,
@@ -3010,6 +3011,10 @@ class WorkflowEngine:
             return result
 
     async def _start_agent_run_unlocked(self, session: Session, task: Task, node: WorkflowNode) -> NodeRun:
+        # Its agents work from a ticket nobody checked, so they run without connected services. Only
+        # the Rust backend launches them that way.
+        if session.scalar(select(AutopilotTask.uid).where(AutopilotTask.task_id == task.id)) is not None:
+            raise WorkflowError("Jira autopilot created this task. Run its agents in the desktop app.", 409)
         approval = None
         if node.key != wf.ARCHITECT:
             try:

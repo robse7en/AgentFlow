@@ -10,6 +10,8 @@ pub mod agents;
 pub mod approvals;
 pub mod assessment;
 pub mod automation;
+pub mod autopilot;
+mod autopilot_tickets;
 pub mod completion;
 mod consolidate;
 pub mod controls;
@@ -134,6 +136,10 @@ pub struct Engine {
     setups: worktree_setup::Running,
     github_source: RwLock<Arc<dyn crate::github::GitHubSource>>,
     pr_sync_worker: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// Jira autopilot's loop; only the desktop app starts it.
+    autopilot_worker: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// Why autopilot's last round failed.
+    autopilot_problem: Mutex<Option<String>>,
     pr_sync_problems: Mutex<HashMap<Option<String>, String>>,
     jira_transport: RwLock<Arc<dyn crate::jira::JiraTransport>>,
     jira_titles: Mutex<HashMap<String, tokio::task::JoinHandle<()>>>,
@@ -192,6 +198,8 @@ impl Engine {
             setups: Mutex::new(HashMap::new()),
             github_source: RwLock::new(Arc::new(crate::github::GitHubCli)),
             pr_sync_worker: Mutex::new(None),
+            autopilot_worker: Mutex::new(None),
+            autopilot_problem: Mutex::new(None),
             pr_sync_problems: Mutex::new(HashMap::new()),
             jira_transport: RwLock::new(Arc::new(crate::jira::UreqTransport)),
             jira_titles: Mutex::new(HashMap::new()),
@@ -330,6 +338,9 @@ impl Engine {
             worker.abort();
         }
         if let Some(worker) = self.pr_sync_worker.lock().unwrap_or_else(|p| p.into_inner()).take() {
+            worker.abort();
+        }
+        if let Some(worker) = self.autopilot_worker.lock().unwrap_or_else(|p| p.into_inner()).take() {
             worker.abort();
         }
         for cancel in self.verifications.lock().unwrap_or_else(|p| p.into_inner()).values() {

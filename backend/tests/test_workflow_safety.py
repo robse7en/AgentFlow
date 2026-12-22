@@ -10,7 +10,7 @@ from sqlalchemy import select
 from agentflow.api.security import digest
 from agentflow.config import Config
 from agentflow.database.database import Database
-from agentflow.database.models import AgentAccess, AgentQuestion, AgentSession, NodeRun, ReviewFinding, Task, WorkflowEvent, WorkflowNode
+from agentflow.database.models import AgentAccess, AgentQuestion, AgentSession, AutopilotTask, NodeRun, ReviewFinding, Task, WorkflowEvent, WorkflowNode
 from agentflow.harnesses.base import LaunchSpec
 from agentflow.main import create_app
 from agentflow.services.events import Broadcaster
@@ -1082,3 +1082,17 @@ def test_process_errors_name_the_subcommand_but_not_its_arguments():
     assert _describe(["zellij", "action", "new-tab", "--name", "Architect"]) == "zellij action new-tab"
     assert _describe(["zellij", "list-sessions", "--no-formatting"]) == "zellij list-sessions"
     assert _describe(["git", "-C", "D:/repo", "status"]) == "git"
+
+
+@pytest.mark.asyncio
+async def test_agents_of_an_autopilot_task_do_not_start_here(engine):
+    """This backend cannot take their connected services away, and nobody checked the ticket."""
+    with engine.db.session() as session:
+        task = engine._load_task(session, "TEST-1")
+        session.add(AutopilotTask(task_id=task.id, ticket_key="TEST-1"))
+        engine._node(task, wf.ARCHITECT).state = "READY"
+
+    with pytest.raises(WorkflowError, match="desktop app"):
+        await engine.run_node("TEST-1", wf.ARCHITECT)
+
+    assert task_state(engine, wf.ARCHITECT) == "READY"

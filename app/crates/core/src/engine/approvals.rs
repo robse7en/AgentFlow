@@ -17,6 +17,14 @@ pub struct ApprovalRequest {
     pub expected_requirements_digest: Option<String>,
 }
 
+/// Who gives an approval.
+#[derive(Clone, Copy)]
+pub(super) enum Approver<'a> {
+    /// A person, through the named chat channel or the app itself.
+    Human(Option<&'a str>),
+    Autopilot,
+}
+
 impl Engine {
     pub async fn approve(&self, key: &str, node_key: &str, request: ApprovalRequest) -> Result<Value, WorkflowError> {
         self.approve_via(key, node_key, request, None).await
@@ -30,10 +38,26 @@ impl Engine {
         request: ApprovalRequest,
         via: Option<&str>,
     ) -> Result<Value, WorkflowError> {
+        self.approve_as(key, node_key, request, Approver::Human(via)).await
+    }
+
+    pub(super) async fn approve_as(
+        &self,
+        key: &str,
+        node_key: &str,
+        request: ApprovalRequest,
+        approver: Approver<'_>,
+    ) -> Result<Value, WorkflowError> {
         let lock = self.lock(key);
         let held = lock.lock().await;
         let mut state = self.db.session(|tx| TaskState::load(tx, key))?;
         let node = state.node_index(node_key)?;
+        // Checked under the lock: the human may have taken the task over since autopilot looked.
+        if matches!(approver, Approver::Autopilot)
+            && (node_key != spec::REQUIREMENTS_GATE || !self.autopilot_may_approve(&state)?)
+        {
+            return Err(WorkflowError::conflict("Autopilot may not approve this"));
+        }
         if state.status().is_some_and(|s| s == TaskStatus::Cancelled || s.is_post_ready()) {
             return Err(WorkflowError::conflict("Task no longer accepts approvals"));
         }
@@ -81,11 +105,15 @@ impl Engine {
                 approved_at: DbTime::now(),
             };
             self.db.session(|tx| table::insert(tx, &mut row))?;
-            state.set_state(node, NodeState::Completed, Some("Requirements approved"), None);
-            if let Some(via) = via {
+            let message = match approver {
+                Approver::Human(_) => "Requirements approved",
+                Approver::Autopilot => "Requirements approved by autopilot: the Architect had no open questions",
+            };
+            state.set_state(node, NodeState::Completed, Some(message), None);
+            if let Approver::Human(Some(via)) = approver {
                 state.log(format!("Requirements approved via {via}"), None, "info", Some(json!({"via":via})));
             } else {
-                state.info("Requirements approved");
+                state.info(message);
             }
             if !legacy {
                 let next = if state.nodes.iter().any(|n| n.key == spec::ORCHESTRATOR) {

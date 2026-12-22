@@ -11,7 +11,8 @@ launch approvals. Defaults preserve existing routing and leave budgets disabled.
 
 New tasks default to direct implementation for cohesive changes. Choose Parallel in the New Task
 form for independently owned work. Both routes retain requirements approval, both reviews and
-final human approval. In parallel mode, the Architect (in its discovery conversation) splits the approved scope
+final human approval. Only [Jira autopilot](configuration.md#jira-autopilot-desktop-app-only), which is off by default,
+approves requirements for you, and only on tasks it created. In parallel mode, the Architect (in its discovery conversation) splits the approved scope
 after requirements approval into focused subtasks for up to three concurrent implementer workers, each with a separate
 context, worktree and Zellij tab. All workers share the Implementer configuration. A final
 implementer integrates their checkpoints and runs combined tests before review. Select the

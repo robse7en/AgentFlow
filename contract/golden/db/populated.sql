@@ -64,6 +64,27 @@ INSERT INTO "agent_sessions" VALUES(5,1,'implementer','stub',NULL,'high','Implem
 INSERT INTO "agent_sessions" VALUES(6,1,'code_reviewer','stub',NULL,'high','Code Review',8,'terminal_8',NULL,'running','unknown','2026-10-01 22:50:39.312518',6,'2026-10-01 22:50:38.584365',NULL);
 INSERT INTO "agent_sessions" VALUES(7,1,'security_reviewer','stub',NULL,'high','Security',9,'terminal_9',NULL,'running','unknown','2026-10-01 22:50:41.675916',7,'2026-10-01 22:50:40.996897',NULL);
 INSERT INTO "agent_sessions" VALUES(8,1,'architect','stub',NULL,'high','Architect',10,'terminal_10',NULL,'running','unknown','2026-10-01 22:50:44.379232',8,'2026-10-01 22:50:43.665048',NULL);
+CREATE TABLE autopilot_tasks (
+	uid VARCHAR(36) NOT NULL, 
+	task_id INTEGER NOT NULL, 
+	ticket_key VARCHAR(64) NOT NULL, 
+	released_at DATETIME, 
+	PRIMARY KEY (uid), 
+	UNIQUE (task_id), 
+	FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE
+);
+INSERT INTO "autopilot_tasks" VALUES('00000000-0000-4000-8000-000000000003',1,'EX-1','2026-12-22 09:00:00.000000');
+CREATE TABLE autopilot_tickets (
+	ticket_key VARCHAR(64) NOT NULL, 
+	state VARCHAR(16) NOT NULL, 
+	problem TEXT, 
+	targets JSON NOT NULL, 
+	linked JSON, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (ticket_key)
+);
+INSERT INTO "autopilot_tickets" VALUES('EX-1','STARTED',NULL,'[{"repository": "/r \u2014 \u00fcn\u00efcode", "baseBranch": "main"}]','[]','2026-12-22 09:00:00.000000','2026-12-22 09:00:00.000000');
 CREATE TABLE chat_threads (
 	id INTEGER NOT NULL, 
 	task_id INTEGER NOT NULL, 
@@ -425,4 +446,5 @@ CREATE INDEX ix_implementation_work_items_task_id ON implementation_work_items (
 CREATE INDEX ix_agent_access_task_id ON agent_access (task_id);
 CREATE UNIQUE INDEX ix_projects_slug ON projects (slug);
 CREATE INDEX ix_tasks_project_id ON tasks (project_id);
+CREATE INDEX ix_autopilot_tasks_ticket_key ON autopilot_tasks (ticket_key);
 COMMIT;

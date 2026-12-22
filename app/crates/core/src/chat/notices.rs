@@ -43,7 +43,9 @@ pub fn notices(snapshot: &Value, notify: &[String], include_text: bool) -> Index
         let state = item["state"].as_str().unwrap_or("");
         let node = item["nodeKey"].as_str().unwrap_or("");
         let label = item["label"].as_str().filter(|s| !s.is_empty()).unwrap_or(node);
-        if !notify.iter().any(|s| s == state) {
+        // Autopilot is about to approve or start this one itself.
+        let handled = snapshot["autopilot"]["handles"].as_array().is_some_and(|keys| keys.iter().any(|k| k == node));
+        if handled || !notify.iter().any(|s| s == state) {
             continue;
         }
         let suffix = match state {

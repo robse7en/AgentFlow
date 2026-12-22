@@ -223,6 +223,7 @@ class JiraAutopilotConfig(_Model):
     """Which tickets autopilot picks up, and where their work goes. Only the desktop app uses it;
     this backend reads the settings so both accept the same config.json."""
 
+    enabled: bool = False
     statuses: list[str] = Field(default_factory=lambda: ["To Do"])
     issue_types: list[str] = Field(default_factory=lambda: ["Bug"], alias="issueTypes")
     # Tickets with this label are left alone; null or empty = no such label.

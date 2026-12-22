@@ -20,7 +20,9 @@ neither is written into agent prompts or launcher environments. Agent run
 credentials are stored under task data, outside the source worktree. Never commit task data.
 The backend accepts loopback host configuration only and validates browser origins.
 
-Requirements and final readiness always require human approval. The legacy
+Requirements and final readiness always require human approval, with one exception you turn on yourself: for the
+tasks it creates, [Jira autopilot](configuration.md#jira-autopilot-desktop-app-only) approves requirements that have no
+open questions. The event log then says "approved by autopilot". Final readiness has no exception. The legacy
 `requireRequirementsApproval` and `requireFinalApproval` configuration fields are retained for
 compatibility but no longer disable these gates. Failed or unverified tests, unverified requirements,
 unanswered questions, high overall risk, outstanding uncertainty, incomplete assessments and review

@@ -16,8 +16,8 @@ use super::{Engine, WorkflowError};
 use crate::config::{BillingMode, Config, Role as ConfigRole};
 use crate::db::table;
 use crate::db::{
-    AgentQuestionRow, AgentSessionRow, DbTime, ImplementationWorkItemRow, NodeRunRow, RequirementsApprovalRow,
-    ReviewFindingRow, RunEvidenceRow, TaskRow, WorkflowEventRow, WorkflowNodeRow,
+    AgentQuestionRow, AgentSessionRow, AutopilotTaskRow, DbTime, ImplementationWorkItemRow, NodeRunRow,
+    RequirementsApprovalRow, ReviewFindingRow, RunEvidenceRow, TaskRow, WorkflowEventRow, WorkflowNodeRow,
 };
 use crate::harness::HarnessRegistry;
 use crate::paths::py_str;
@@ -507,6 +507,10 @@ impl Engine {
         add("additionalContext", json!(task.additional_context));
         add("taskDir", json!(task.task_dir));
         add("harnessCwd", json!(py_str(&harness_cwd(task))));
+        // Rust only, and only for a task autopilot created (Python has no such key).
+        if let Some(autopilot) = self.autopilot_snapshot(task)? {
+            add("autopilot", autopilot);
+        }
         // Rust only, and only for a repository with setup configured (Python has no such key).
         if let Some(statuses) = self.setup_statuses(task) {
             add("worktreeSetup", json!(statuses));
@@ -625,6 +629,7 @@ impl Engine {
                 table::select::<ImplementationWorkItemRow>(tx, "", [])?,
             ))
         })?;
+        let autopilot = self.db.session(|tx| table::select::<AutopilotTaskRow>(tx, "", []))?;
         for task in &tasks {
             if task.jira_title.is_none() {
                 self.queue_jira_title(&task.jira_key);
@@ -646,6 +651,10 @@ impl Engine {
                     Value::Array(rules::attention_items(task, &task_nodes, &task_runs, &task_questions)),
                 );
                 summary.insert("totalUsage".into(), rules::usage_summary(&task_runs, &evidence).unwrap_or(Value::Null));
+                if let Some(marker) = autopilot.iter().find(|marker| marker.task_id == task.id) {
+                    let active = marker.released_at.is_none();
+                    summary.insert("autopilot".into(), json!({"ticketKey": marker.ticket_key, "active": active}));
+                }
                 let (exists, workers) = worktree_state(task, &task_items);
                 summary.insert("worktreeExists".into(), exists);
                 summary.insert("workerWorktreeCount".into(), workers);

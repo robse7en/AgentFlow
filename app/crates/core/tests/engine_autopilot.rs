@@ -168,11 +168,12 @@ async fn test_a_rule_lists_the_main_repository_and_the_others_it_may_change() {
     let ticket = &found["tickets"][0];
     assert_eq!(ticket["problem"], Value::Null);
     assert_eq!(ticket["hasTask"], false);
-    let target = |repository: &str, project: &str| {
-        json!({"repository": repository, "project": project, "projectRelativePath": null, "baseBranch": "main",
-            "branchFrom": "default"})
+    let target = |repository: &str, id: i64, slug: &str, project: &str| {
+        json!({"repository": repository, "project": project, "projectId": id, "slug": slug,
+            "projectRelativePath": null, "baseBranch": "main", "branchFrom": "default"})
     };
-    assert_eq!(ticket["targets"], json!([target("/portal", "Portal"), target("/shared", "Shared API")]));
+    let expected = [target("/portal", 1, "portal", "Portal"), target("/shared", 2, "shared-api", "Shared API")];
+    assert_eq!(ticket["targets"], json!(expected));
     let calls = jira.calls.lock().unwrap();
     assert_eq!(calls.len(), 1, "a dry run only searches");
     assert_eq!(calls[0].0, "GET");

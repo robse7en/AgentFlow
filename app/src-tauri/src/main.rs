@@ -130,6 +130,7 @@ async fn backend(resources: PathBuf, locations: Locations) -> Result<(Desktop, S
         secrets: agentflow_core::secrets::os_store(),
     })
     .await?;
+    app.engine.start_autopilot();
     *app.configured_server.lock().unwrap_or_else(|p| p.into_inner()) = Some(configured_server);
     // The existing Vue bootstrap consumes this single-use fragment and removes it. The token
     // stays in an HttpOnly cookie; neither the pairing code nor a bearer token enters HTTP logs.

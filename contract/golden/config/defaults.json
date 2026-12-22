@@ -71,6 +71,7 @@
       "*"
     ],
     "autopilot": {
+      "enabled": false,
       "statuses": [
         "To Do"
       ],

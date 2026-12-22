@@ -67,6 +67,7 @@
     "prCreatedTransitionStatus": "In Code Review",
     "prCreatedTransitionFromStatuses": ["*"],
     "autopilot": {
+      "enabled": false,
       "statuses": ["To Do"],
       "issueTypes": ["Bug"],
       "skipLabel": "no-agentflow",

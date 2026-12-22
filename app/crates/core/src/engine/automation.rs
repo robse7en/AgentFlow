@@ -1,11 +1,12 @@
-//! Jira autopilot, dry run: which tickets it would pick up, and the repository and base branch it
-//! would use for each. It only reads: no task is created and nothing is sent to Jira.
+//! Which tickets Jira autopilot picks up, and the repository and base branch it uses for each. This
+//! part only reads: no task is created and nothing is sent to Jira (see `autopilot` for the rest).
 //! Rust only; the Python backend has just the `jira.autopilot` settings.
 use super::{Engine, WorkflowError};
 use crate::config::{JiraAutopilotConfig, JiraAutopilotRule};
 use crate::db::{ProjectRow, table};
 use crate::jira::{JiraError, adf_text};
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 const MAX_TICKETS: usize = 50;
@@ -17,20 +18,65 @@ const FILLERS: [&str; 9] = ["from", "off", "of", "is", "to", "and", "target", "t
 /// A repository's branches, or why they could not be read.
 type Branches = BTreeMap<String, Result<Vec<String>, String>>;
 
+/// One repository a ticket's work goes to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Target {
+    pub repository: String,
+    pub project: Option<String>,
+    pub project_id: Option<i64>,
+    pub slug: Option<String>,
+    pub project_relative_path: Option<String>,
+    pub base_branch: String,
+    /// `ticket`, `rule` or `default`: what named the base branch.
+    pub branch_from: String,
+}
+
+/// A matching ticket. One whose repository or branch is unclear has a `problem` and no targets.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ticket {
+    pub key: String,
+    pub summary: Option<String>,
+    status: Value,
+    issue_type: Value,
+    epic: Option<String>,
+    rule: Option<String>,
+    pub has_task: bool,
+    pub targets: Vec<Target>,
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Matches {
+    jql: String,
+    more: bool,
+    pub tickets: Vec<Ticket>,
+}
+
+/// `names` as a JQL list of quoted strings.
+pub(super) fn jql_list(names: &[String]) -> String {
+    let quote = |name: &String| format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\""));
+    names.iter().map(quote).collect::<Vec<_>>().join(", ")
+}
+
 /// The JQL for the tickets autopilot picks up. Status, type and label names are quoted.
 pub fn pickup_jql(settings: &JiraAutopilotConfig) -> String {
-    let quote = |name: &String| format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\""));
-    let list = |names: &[String]| names.iter().map(quote).collect::<Vec<_>>().join(", ");
     let mut jql = format!(
         "assignee = currentUser() AND sprint in openSprints() AND status in ({}) AND issuetype in ({})",
-        list(&settings.statuses),
-        list(&settings.issue_types)
+        jql_list(&settings.statuses),
+        jql_list(&settings.issue_types)
     );
-    if let Some(label) = settings.skip_label.as_ref().filter(|label| !label.trim().is_empty()) {
+    if let Some(label) = skip_label(settings) {
         // `labels != x` alone would leave out tickets with no labels at all.
-        jql.push_str(&format!(" AND (labels is EMPTY OR labels != {})", quote(label)));
+        jql.push_str(&format!(" AND (labels is EMPTY OR labels != {label})"));
     }
     jql + " ORDER BY Rank ASC"
+}
+
+/// The quoted name of the label that keeps autopilot away, when there is one.
+pub(super) fn skip_label(settings: &JiraAutopilotConfig) -> Option<String> {
+    settings.skip_label.clone().filter(|label| !label.trim().is_empty()).map(|label| jql_list(&[label]))
 }
 
 /// Each word of `text` that could be a branch name, and whether the word "branch" is next to it.
@@ -85,12 +131,16 @@ fn known<'a>(branches: &'a Branches, repository: &str) -> Result<&'a [String], S
     }
 }
 
-fn target(repository: &str, project: Option<&ProjectRow>, branch: &str, from: &str) -> Value {
-    json!({
-        "repository": repository, "project": project.map(|p| p.name.clone()),
-        "projectRelativePath": project.and_then(|p| p.default_project_relative_path.clone()),
-        "baseBranch": branch, "branchFrom": from,
-    })
+fn target(repository: &str, project: Option<&ProjectRow>, branch: &str, from: &str) -> Target {
+    Target {
+        repository: repository.into(),
+        project: project.map(|p| p.name.clone()),
+        project_id: project.map(|p| p.id),
+        slug: project.map(|p| p.slug.clone()),
+        project_relative_path: project.and_then(|p| p.default_project_relative_path.clone()),
+        base_branch: branch.into(),
+        branch_from: from.into(),
+    }
 }
 
 /// One target per project of the rule, the main one first. The ticket's own branch wins over the
@@ -100,7 +150,7 @@ fn rule_targets(
     text: &str,
     projects: &[ProjectRow],
     branches: &Branches,
-) -> Result<Vec<Value>, String> {
+) -> Result<Vec<Target>, String> {
     let mut targets = Vec::new();
     let mut all_known = Vec::new();
     for slug in &rule.projects {
@@ -139,7 +189,7 @@ fn stated_target(
     text: &str,
     projects: &[ProjectRow],
     branches: &Branches,
-) -> Result<Vec<Value>, String> {
+) -> Result<Vec<Target>, String> {
     let mut found = Vec::new();
     for (repository, names) in branches {
         // An unreadable repository might have the branch too, so no choice is safe.
@@ -165,20 +215,17 @@ fn stated_target(
 }
 
 impl Engine {
-    /// The tickets autopilot would pick up now. A ticket whose repository or branch is unclear has
-    /// a `problem` and no targets: that is one autopilot would have to ask about.
+    /// What autopilot would pick up now, for the Settings page.
     pub async fn autopilot_preview(&self) -> Result<Value, WorkflowError> {
+        serde_json::to_value(self.matching_tickets().await?).map_err(|e| WorkflowError::new(e.to_string(), 500))
+    }
+
+    /// The tickets that match now, in the sprint's order, and where each one's work goes.
+    pub(super) async fn matching_tickets(&self) -> Result<Matches, WorkflowError> {
         let settings = self.config().jira.autopilot.clone();
-        let failed = |error: JiraError| WorkflowError::new(error.to_string(), 502);
-        let service = self
-            .jira_service()
-            .map_err(failed)?
-            .ok_or_else(|| WorkflowError::bad_request("Connect AgentFlow to Jira in Settings first"))?;
         let jql = pickup_jql(&settings);
-        let (issues, more) = service
-            .search_jql(&jql, "summary,status,issuetype,parent,description", MAX_TICKETS)
-            .await
-            .map_err(failed)?;
+        let (issues, more) =
+            self.search_tickets(&jql, "summary,status,issuetype,parent,description", MAX_TICKETS).await?;
         let (projects, task_keys) = self.db.session(|tx| -> Result<_, WorkflowError> {
             let projects: Vec<ProjectRow> = table::select(tx, "WHERE archived_at IS NULL ORDER BY id", [])?;
             let mut statement = tx.prepare("SELECT jira_key FROM tasks")?;
@@ -192,7 +239,8 @@ impl Engine {
                 branches.insert(repository, found.map(|info| info.branches).map_err(|e| e.to_string()));
             }
         }
-        let tickets = issues.iter().map(|issue| {
+        let tickets = issues.iter().filter_map(|issue| {
+            let key = issue["key"].as_str()?.to_string();
             let fields = &issue["fields"];
             let epic = fields["parent"]["fields"]["summary"].as_str();
             let text = adf_text(&fields["description"]);
@@ -205,13 +253,33 @@ impl Engine {
                 Ok(targets) => (targets, None),
                 Err(problem) => (Vec::new(), Some(problem)),
             };
-            json!({
-                "key": issue["key"], "summary": fields["summary"], "status": fields["status"]["name"],
-                "issueType": fields["issuetype"]["name"], "epic": epic, "rule": rule.map(|r| r.epic.clone()),
-                "hasTask": issue["key"].as_str().is_some_and(|key| task_keys.iter().any(|k| k == key)),
-                "targets": targets, "problem": problem,
+            Some(Ticket {
+                has_task: task_keys.contains(&key),
+                key,
+                summary: fields["summary"].as_str().map(String::from),
+                status: fields["status"]["name"].clone(),
+                issue_type: fields["issuetype"]["name"].clone(),
+                epic: epic.map(String::from),
+                rule: rule.map(|r| r.epic.clone()),
+                targets,
+                problem,
             })
         });
-        Ok(json!({"jql": jql, "more": more, "tickets": tickets.collect::<Vec<_>>()}))
+        Ok(Matches { jql, more, tickets: tickets.collect() })
+    }
+
+    /// Search Jira with the configured connection.
+    pub(super) async fn search_tickets(
+        &self,
+        jql: &str,
+        fields: &str,
+        max: usize,
+    ) -> Result<(Vec<Value>, bool), WorkflowError> {
+        let failed = |error: JiraError| WorkflowError::new(error.to_string(), 502);
+        let service = self
+            .jira_service()
+            .map_err(failed)?
+            .ok_or_else(|| WorkflowError::bad_request("Connect AgentFlow to Jira in Settings first"))?;
+        service.search_jql(jql, fields, max).await.map_err(failed)
     }
 }

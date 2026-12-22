@@ -51,6 +51,36 @@ class RunHeartbeat(Base):
     phase: Mapped[str] = mapped_column(String(32))
 
 
+class AutopilotTicket(Base):
+    """A Jira ticket autopilot picked up (desktop app only; this backend only keeps the table).
+
+    No foreign key: the row outlives its tasks, so deleting one never makes autopilot start again."""
+
+    __tablename__ = "autopilot_tickets"
+
+    ticket_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    state: Mapped[str] = mapped_column(String(16))  # STARTING | STARTED | STOPPED
+    problem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Where the work may go, the main repository first.
+    targets: Mapped[list] = mapped_column(JSON)
+    # The targets still to get a linked task; None until the main task's requirements are approved.
+    linked: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class AutopilotTask(Base):
+    """Marks a task autopilot created, with its ticket: a linked task's own key is not a Jira key."""
+
+    __tablename__ = "autopilot_tasks"
+
+    uid: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), unique=True)
+    ticket_key: Mapped[str] = mapped_column(String(64), index=True)
+    # Set when the task's approvals went back to the human; its agents stay restricted.
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class DeletedRunSpend(Base):
     """What a deleted task's runs cost, so deleting a task never frees daily API budget.
 

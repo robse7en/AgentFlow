@@ -278,13 +278,13 @@ fn clean_text_choices(items: &[Value]) -> Result<Vec<String>, String> {
 }
 
 /// The parts of a discovery result (`DiscoveryResult`) the engine acts on.
-struct Discovery {
+pub(super) struct Discovery {
     status: String,
     summary: String,
-    open_questions: Vec<Value>,
+    pub(super) open_questions: Vec<Value>,
 }
 
-fn discovery(raw: &Map<String, Value>) -> Result<Discovery, String> {
+pub(super) fn discovery(raw: &Map<String, Value>) -> Result<Discovery, String> {
     let status = match raw.get("status") {
         None => "completed".to_string(),
         Some(Value::String(s)) if ["completed", "failed", "blocked"].contains(&s.as_str()) => s.clone(),

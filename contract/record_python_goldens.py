@@ -220,6 +220,18 @@ def record_db(populated: Path | None) -> None:
         (out / "populated.sql").write_text(dump, encoding="utf-8")
 
 
+def add_autopilot_rows(session, task_id: int) -> None:
+    from datetime import datetime, timezone
+
+    from agentflow.database.models import AutopilotTask, AutopilotTicket
+
+    at = datetime(2026, 12, 22, 9, 0, tzinfo=timezone.utc)
+    session.add(AutopilotTicket(ticket_key="EX-1", state="STARTED", problem=None, linked=[], created_at=at, updated_at=at,
+                                targets=[{"repository": "/r — ünïcode", "baseBranch": "main"}]))
+    session.add(AutopilotTask(uid="00000000-0000-4000-8000-000000000003", task_id=task_id, ticket_key="EX-1",
+                              released_at=at))
+
+
 def add_rows_a_stub_run_never_writes(path: Path) -> None:
     """One row in each table a stub workflow leaves empty, written through the Python models so the
     fixture has Python's own formats for them too."""
@@ -247,6 +259,7 @@ def add_rows_a_stub_run_never_writes(path: Path) -> None:
                                            task_id=task.id, node_id=node.id, plan_key="api", brief="Add the endpoint",
                                            owned_paths=["src/api/"], acceptance_criteria=["200 on GET"], dependencies=[],
                                            worktree_path="/w/api", branch_name="agent/X-api", base_sha="a" * 40))
+        add_autopilot_rows(session, task.id)
         project = Project(slug="billing-app", name="Billing App — ünïcode", color="teal", description="Invoice pages",
                           default_repository_path="/r", default_project_relative_path="src", default_base_branch="main",
                           agent_overrides={"implementer": {"harness": "codex"}},

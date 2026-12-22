@@ -75,6 +75,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -302,6 +303,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -547,6 +549,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -829,6 +832,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -1067,6 +1071,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -1305,6 +1310,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -1550,6 +1556,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -1800,6 +1807,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -2043,6 +2051,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -2317,6 +2326,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -2554,6 +2564,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -2790,6 +2801,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -3069,6 +3081,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -3304,6 +3317,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do"
           ],
@@ -3565,6 +3579,7 @@
           "*"
         ],
         "autopilot": {
+          "enabled": false,
           "statuses": [
             "To Do",
             "Ready"

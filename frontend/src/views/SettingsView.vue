@@ -5,7 +5,7 @@ import HarnessStatus from '@/components/HarnessStatus.vue'
 import DirectoryPicker from '@/components/DirectoryPicker.vue'
 import CostSettings from '@/components/CostSettings.vue';
 import JiraSettings from '@/components/JiraSettings.vue'
-import AutopilotPreview from '@/components/AutopilotPreview.vue'
+import AutopilotSettings from '@/components/AutopilotSettings.vue'
 
 const store = useConfigStore()
 const message = ref<string | null>(null)
@@ -140,7 +140,7 @@ const roleLabels: Record<string, string> = {
     </div>
 
     <JiraSettings />
-    <AutopilotPreview v-if="isDesktop" />
+    <AutopilotSettings v-if="isDesktop" />
 
     <div class="grid-2">
       <div class="panel" v-if="store.config">

@@ -36,7 +36,8 @@ beside a canvas that follows the work. [Changelog](CHANGELOG.md#120---2026-11-14
 Coding agents keep improving. AgentFlow puts a human-gated engineering workflow around the coding
 CLIs you already use:
 
-- **You approve the plan and the result.** Requirements and final readiness always need a human.
+- **You approve the plan and the result.** Final readiness always needs a human, and so do requirements unless you
+  turn on [Jira autopilot](docs/configuration.md#jira-autopilot-desktop-app-only) for the tasks it creates.
   Failed tests, open questions, high risk and unresolved review findings block approval. Overriding
   one requires a reason, and the reason is logged.
 - **Every task is isolated.** Each task gets its own Git worktree and branch, so agents never touch

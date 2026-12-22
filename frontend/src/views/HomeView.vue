@@ -257,7 +257,7 @@ async function submitPrModal() {
               :progress="taskProgress(t)"
               :repository="shortPath(t.repositoryRoot)"
               :project="projectOf(t)"
-              :jira-href="t.taskSource !== 'local' ? jiraUrl(t.jiraKey) : null"
+              :jira-href="t.taskSource !== 'local' ? jiraUrl(t.autopilot?.ticketKey ?? t.jiraKey) : null"
               :busy-label="operations.runningFor(t.jiraKey) ? runningLabel[operations.runningFor(t.jiraKey)!.kind] : undefined"
             >
               <template #actions>

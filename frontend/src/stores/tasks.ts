@@ -135,6 +135,7 @@ export const useTaskStore = defineStore('tasks', () => {
   const setNodeConfig = (key: string, node: string, override: AgentOverride) =>
     withSnapshot(() => api.setNodeConfig(key, node, override))
   const cancelTask = (key: string) => withSnapshot(() => api.cancelTask(key))
+  const releaseAutopilot = (key: string) => withSnapshot(() => api.releaseAutopilot(key))
   const archiveTask = (key: string) => withSnapshot(() => api.archiveTask(key))
   const unarchiveTask = (key: string) => withSnapshot(() => api.unarchiveTask(key))
   const setTaskProject = (key: string, projectId: number | null) =>
@@ -166,7 +167,7 @@ export const useTaskStore = defineStore('tasks', () => {
     connect, stopConnection, loadTasks, loadTask, createTask, runNode, approveNode,
     requestRequirementsChanges,
     overrideReviews, discardWorktreeDrift, markPrCreated, revertPrCreated, markPrMerged, revertPrMerged,
-    openPr, retargetPr, recoverNode, setNodeConfig, cancelTask, archiveTask, unarchiveTask, setTaskProject, deleteTaskPreview, deleteTask,
+    openPr, retargetPr, recoverNode, setNodeConfig, cancelTask, releaseAutopilot, archiveTask, unarchiveTask, setTaskProject, deleteTaskPreview, deleteTask,
     cleanupWorktree,
     answerQuestion, openZellij, openZellijWindow, revealPath, retryWorktreeSetup,
   }

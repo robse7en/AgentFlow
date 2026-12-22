@@ -13,6 +13,7 @@ import type {
   FindingCode,
   HarnessInfo,
   AutopilotPreview,
+  AutopilotStatus,
   JiraConnection,
   JiraSearchResult,
   JiraSettingsPayload,
@@ -100,6 +101,12 @@ export const api = {
   harnesses: () => request<HarnessInfo[]>('/api/harnesses'),
   detectHarnesses: () => post<HarnessInfo[]>('/api/harnesses/detect'),
 
+  autopilotStatus: () => request<AutopilotStatus>('/api/jira/autopilot'),
+  setAutopilot: (enabled: boolean) =>
+    request<AutopilotStatus>('/api/jira/autopilot', { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  forgetAutopilotTicket: (key: string) =>
+    request<AutopilotStatus>(`/api/jira/autopilot/tickets/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  releaseAutopilot: (key: string) => post<TaskSnapshot>(`/api/tasks/${encodeURIComponent(key)}/autopilot/release`),
   autopilotPreview: () => request<AutopilotPreview>('/api/jira/autopilot/preview'),
   searchJira: (query: string) =>
     request<JiraSearchResult[]>(`/api/jira/search?query=${encodeURIComponent(query)}`),

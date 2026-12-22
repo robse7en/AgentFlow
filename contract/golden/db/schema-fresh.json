@@ -323,6 +323,131 @@
       ]
     ]
   },
+  "autopilot_tasks": {
+    "columns": [
+      {
+        "name": "uid",
+        "type": "VARCHAR(36)",
+        "notnull": true,
+        "default": null,
+        "pk": 1
+      },
+      {
+        "name": "task_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "ticket_key",
+        "type": "VARCHAR(64)",
+        "notnull": true,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "released_at",
+        "type": "DATETIME",
+        "notnull": false,
+        "default": null,
+        "pk": 0
+      }
+    ],
+    "indexes": {
+      "<pk:uid>": {
+        "unique": true,
+        "origin": "pk",
+        "columns": [
+          "uid"
+        ]
+      },
+      "<u:task_id>": {
+        "unique": true,
+        "origin": "u",
+        "columns": [
+          "task_id"
+        ]
+      },
+      "ix_autopilot_tasks_ticket_key": {
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          "ticket_key"
+        ]
+      }
+    },
+    "foreignKeys": [
+      [
+        "tasks",
+        "task_id",
+        "id"
+      ]
+    ]
+  },
+  "autopilot_tickets": {
+    "columns": [
+      {
+        "name": "ticket_key",
+        "type": "VARCHAR(64)",
+        "notnull": true,
+        "default": null,
+        "pk": 1
+      },
+      {
+        "name": "state",
+        "type": "VARCHAR(16)",
+        "notnull": true,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "problem",
+        "type": "TEXT",
+        "notnull": false,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "targets",
+        "type": "JSON",
+        "notnull": true,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "linked",
+        "type": "JSON",
+        "notnull": false,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "notnull": true,
+        "default": null,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME",
+        "notnull": true,
+        "default": null,
+        "pk": 0
+      }
+    ],
+    "indexes": {
+      "<pk:ticket_key>": {
+        "unique": true,
+        "origin": "pk",
+        "columns": [
+          "ticket_key"
+        ]
+      }
+    },
+    "foreignKeys": []
+  },
   "chat_threads": {
     "columns": [
       {

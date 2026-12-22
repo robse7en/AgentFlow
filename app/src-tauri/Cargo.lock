@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "agentflow-desktop"
-version = "1.2.7"
+version = "1.2.8"
 dependencies = [
  "agentflow-core",
  "axum",

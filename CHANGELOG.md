@@ -8,6 +8,14 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
+## 1.2.8 - 2026-12-22
+
+Source: the version commit tagged `v1.2.8` on `main`.
+
+- No change to how the desktop app behaves. This version brings it level with the source.
+- On Windows the standalone Rust server shuts down cleanly on Ctrl+Break, as it does on Ctrl+C.
+- The contract tests no longer leave Zellij sessions or busy console hosts behind when a run is killed.
+
 ## 1.2.7 - 2026-12-22
 
 Source: the version commit tagged `v1.2.7` on `main`.

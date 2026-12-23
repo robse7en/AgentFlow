@@ -477,6 +477,9 @@ pub struct JiraAutopilotConfig {
     /// Also give the final approval when nothing serious stands in the way, and open a draft PR.
     #[serde(alias = "draft_pull_requests")]
     pub draft_pull_requests: bool,
+    /// Post what only a ticket's reporter can answer as a comment on it, and wait for the reply.
+    #[serde(alias = "ask_reporter")]
+    pub ask_reporter: bool,
     pub statuses: Vec<String>,
     #[serde(alias = "issue_types")]
     pub issue_types: Vec<String>,
@@ -492,6 +495,7 @@ impl Default for JiraAutopilotConfig {
         JiraAutopilotConfig {
             enabled: false,
             draft_pull_requests: false,
+            ask_reporter: false,
             statuses: vec!["To Do".into()],
             issue_types: vec!["Bug".into()],
             skip_label: Some("no-agentflow".into()),

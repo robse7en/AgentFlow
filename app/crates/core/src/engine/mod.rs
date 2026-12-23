@@ -12,6 +12,7 @@ pub mod assessment;
 pub mod automation;
 pub mod autopilot;
 mod autopilot_pr;
+mod autopilot_questions;
 mod autopilot_tickets;
 pub mod completion;
 mod consolidate;

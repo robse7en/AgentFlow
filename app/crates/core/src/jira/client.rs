@@ -315,6 +315,17 @@ impl JiraService {
         }
         Ok(comments)
     }
+    /// Add a comment to the ticket. `body` is in Jira's document format.
+    pub async fn add_comment(&self, key: &str, body: Value) -> Result<(), JiraError> {
+        let path = format!("/rest/api/3/issue/{key}/comment");
+        self.api("POST", &path, &[], Some(json!({"body": body}))).await.map(|_| ())
+    }
+    /// Who reported the ticket, as Jira describes the account.
+    pub async fn fetch_reporter(&self, key: &str) -> Result<Value, JiraError> {
+        let path = format!("/rest/api/3/issue/{key}");
+        let data = self.api("GET", &path, &[("fields", "reporter".into())], None).await?;
+        Ok(data["fields"]["reporter"].clone())
+    }
     /// Moves the ticket to `target` only when its status is in `from` (case-insensitive, `"*"` = any).
     pub async fn transition_to(&self, key: &str, target: &str, from: &[String]) -> Result<bool, JiraError> {
         Ok(matches!(self.transition(key, target, from).await?, TransitionOutcome::Moved(_)))

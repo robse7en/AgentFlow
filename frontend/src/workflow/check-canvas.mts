@@ -12,6 +12,7 @@ import {
   BATON_S, batonText, chipWidth, edgeFlows, edgeId, handoffs, HAND, isLoopEdge, isStaleFirstPass, LINGER, newBatons,
   type BatonTask,
 } from './batons.ts'
+import { shownTask } from './graph.ts'
 
 let checks = 0
 const ok = (cond: unknown, what: string) => { checks++; assert.ok(cond, what) }
@@ -210,6 +211,19 @@ ok(!isLoopEdge({ source: 'orchestrator', target: 'implementer' }), 'forward edge
   // Spans carry the whole run; the entries are only the newest 80.
   const spans = Array.from({ length: 3 }, (_, i) => ({ station: 'files', startedAt: at(i * 3), endedAt: at(i * 3 + 2), status: 'ok', bySubagent: false, inbound: false })) as ActivitySpan[]
   eq(deriveStrips({ W, runs: [run([entry('a', 'shell', 7, 9)], {}, spans)], now: T0 + 12_000, waiting: false }).bars.length, 3, 'spans win when they hold at least as many calls as the entries')
+}
+
+// ---- autopilot's tasks have no requirements step, unless a person must act on it ------------------------
+{
+  const plain = task({ architect: 'COMPLETED', requirements_gate: 'COMPLETED', orchestrator: 'RUNNING' })
+  const gate = { nodeKey: 'requirements_gate', label: '', state: 'WAITING_FOR_APPROVAL' as const, since: null, questions: 0, action: '' }
+  const autopilot = { ticketKey: 'PROJ-1', active: true, askedReporter: false, openQuestions: [] }
+  eq(shownTask({ ...plain, attention: [] }).edges.length, EDGES.length, 'a task someone started keeps the step')
+  const shown = shownTask({ ...plain, attention: [], autopilot })
+  ok(!shown.nodes.some((node) => node.key === 'requirements_gate'), 'autopilot tasks lose the step')
+  ok(edgeFlows(shown, { source: 'architect', target: 'orchestrator' }), 'the Architect feeds Planning directly')
+  eq(shown.edges.map(edgeId).filter((id) => id.includes('requirements_gate') || id.startsWith('architect')), ['architect->orchestrator'], 'one edge replaces the two')
+  ok(shownTask({ ...plain, attention: [gate], autopilot }).nodes.some((node) => node.key === 'requirements_gate'), 'the step is back when it needs a person')
 }
 
 console.log(`canvas checks: ${checks} passed`)

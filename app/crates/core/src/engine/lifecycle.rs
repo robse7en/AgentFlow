@@ -400,6 +400,7 @@ impl Engine {
                 ticket_digest: None,
                 approved_sha: None,
                 pr_ready_at: None,
+                reporter_question: crate::db::Json(serde_json::Value::Null),
             };
             table::insert(tx, &mut marker)
         })?;

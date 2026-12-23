@@ -11,14 +11,14 @@ CREATE TABLE agent_access (
 	FOREIGN KEY(run_id) REFERENCES node_runs (id), 
 	UNIQUE (token_hash)
 );
-INSERT INTO "agent_access" VALUES('18a26a6f-ccf9-414c-a5d3-8f8de8bcdc94',1,1,'architect','3b53eac09018d508259479447c14c5e9015896fe01da0f1e2fd467033c1d4de9');
-INSERT INTO "agent_access" VALUES('b057a1ef-c99b-40ef-a095-59a75a084c22',1,2,'implementer','768925417b878cc528b50030fe27de6bfb457c7c43f4a0fb2a79988ee0fa3c42');
-INSERT INTO "agent_access" VALUES('21ed8af1-120f-448e-8293-1ff586ba719c',1,3,'code_reviewer','28eb7834382ba217170a16cb4919d5aec5a82dcd9213c901a6ae0208ae1d3090');
-INSERT INTO "agent_access" VALUES('e5d8090e-5565-4376-9628-4c50a9fd18e3',1,4,'security_reviewer','ead3a7d1c469c78c1313e71214565d66c4b21ea39072e9760af9f31144af6593');
-INSERT INTO "agent_access" VALUES('ff9271a1-d9a4-4be9-ba22-83a459c34fe2',1,5,'implementer','a496d3580c512839b77bde9a3148fd6638e94e8a6801c8af0784b7e06d13a752');
-INSERT INTO "agent_access" VALUES('78f9d376-dd8d-4127-a1a3-e43a381cb997',1,6,'code_reviewer','6276ea0c79e0601c1ff3d12516444c85da45cc0fed49bc430cbbf5b635f4c102');
-INSERT INTO "agent_access" VALUES('b2974fae-70cb-4c5b-b1ef-4b28696cc785',1,7,'security_reviewer','d967ededdcd148e5ebfbbd31375deb595bee42b4b35cd886b1df9a0b1af679c0');
-INSERT INTO "agent_access" VALUES('2e94f1ce-5855-41a8-bcd5-cda2fd2c87fb',1,8,'architect','e9d1a422cd77e9d3b792a5cacbd306835af3209d0f505f9f3f8773205488f75a');
+INSERT INTO "agent_access" VALUES('597d086c-ca4b-4e09-b48c-48b1496d3061',1,1,'architect','b381035b2650c3e2c0ae898817c834b9a92965c1d79c440c4557498a6a0147af');
+INSERT INTO "agent_access" VALUES('62ece843-c3d0-4651-956f-22bb4486ffee',1,2,'implementer','e6a83c19c2d4703d7e31e6ca73f073e4f6a607235990237286cfb10648217bd6');
+INSERT INTO "agent_access" VALUES('52bbce6c-45ca-4bd9-9265-b6b8d427d3de',1,3,'code_reviewer','40912648c2796a5eed41c3e5a0bec99040fe1aa0cddd076b3b3c66ebb0889f7d');
+INSERT INTO "agent_access" VALUES('ffe9e625-c8b4-4ae7-baeb-d19109e9aa9c',1,4,'security_reviewer','9c2b28f64c01186b20d24dc8f7d83236cab2b37383126e3c7e63139a9a7e1e98');
+INSERT INTO "agent_access" VALUES('0c239949-8d08-46b4-ba6f-113199e3a72a',1,5,'implementer','fe4e9ceaa80d5c80a8236ae5d91bfd3fe5c05779e058a79d0b7bad8a2f1aced2');
+INSERT INTO "agent_access" VALUES('525d1c4e-2d46-4452-91d1-d632cd84c123',1,6,'code_reviewer','8eb958dc85004be17b7e3fdc647a2cf909439fd53ee316aeb3a10a0a789aad13');
+INSERT INTO "agent_access" VALUES('e6218bf3-4e12-4fa0-859b-6b02b8ea36c7',1,7,'security_reviewer','c08eee14557314b818d818b1f98921e324260fc8645212d1f7cf6daea2eb0443');
+INSERT INTO "agent_access" VALUES('cf5230bc-f917-4108-b534-6586f17255c9',1,8,'architect','e5082e89d71d555b3249620f084f1da2e5bf3836a2b915b81f8f028c61a5fc18');
 CREATE TABLE agent_questions (
 	id INTEGER NOT NULL, 
 	uid VARCHAR(36) NOT NULL, 
@@ -30,11 +30,12 @@ CREATE TABLE agent_questions (
 	answered BOOLEAN NOT NULL, 
 	answer TEXT, 
 	created_at DATETIME NOT NULL, 
-	answered_at DATETIME, decision JSON, 
+	answered_at DATETIME, 
+	decision JSON, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
-INSERT INTO "agent_questions" VALUES(1,'d06f9a97-00c5-4ddb-aa74-0772c704947a',1,1,'architect','Stub question: should this apply to all tenants?','[]',1,'Yes, all tenants','2026-10-01 22:50:29.857037','2026-10-01 22:50:30.321471',NULL);
+INSERT INTO "agent_questions" VALUES(1,'f1f314d0-23ea-4da2-891e-60618113ff05',1,1,'architect','Stub question: should this apply to all tenants?','[]',1,'Yes, all tenants','2026-12-23 00:44:02.949048','2026-12-23 00:44:03.433716','null');
 INSERT INTO "agent_questions" VALUES(2,'00000000-0000-4000-8000-000000000002',1,NULL,'architect','Which cleanup — ünïcode?','["Soft-delete", "Hard-delete"]',0,NULL,'2026-10-25 09:00:00.000000',NULL,'{"context": "312 own invoices \u00b7 \u00fcn\u00efcode", "risk": "high", "choices": [{"label": "Soft-delete", "recommended": true, "followUp": {"message": "Purge when?", "choices": [{"label": "Later", "detail": "Nightly job"}, {"label": "Never", "note": "Legal asked.", "source": "docs/privacy.md"}]}}, {"label": "Hard-delete", "warning": "Breaks history"}]}');
 CREATE TABLE agent_sessions (
 	id INTEGER NOT NULL, 
@@ -56,24 +57,28 @@ CREATE TABLE agent_sessions (
 	PRIMARY KEY (id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
-INSERT INTO "agent_sessions" VALUES(1,1,'architect','stub',NULL,'high','Architect',3,'terminal_3',NULL,'stopped','unknown','2026-10-01 22:50:29.386739',1,'2026-10-01 22:50:28.920798','2026-10-01 22:50:43.649051');
-INSERT INTO "agent_sessions" VALUES(2,1,'implementer','stub',NULL,'high','Implementer',4,'terminal_4',NULL,'stopped','unknown','2026-10-01 22:50:31.727957',2,'2026-10-01 22:50:31.203167','2026-10-01 22:50:35.763182');
-INSERT INTO "agent_sessions" VALUES(3,1,'code_reviewer','stub',NULL,'high','Code Review',5,'terminal_5',NULL,'stopped','unknown','2026-10-01 22:50:33.095910',3,'2026-10-01 22:50:32.384203','2026-10-01 22:50:38.567977');
-INSERT INTO "agent_sessions" VALUES(4,1,'security_reviewer','stub',NULL,'high','Security',6,'terminal_6',NULL,'stopped','unknown','2026-10-01 22:50:33.770327',4,'2026-10-01 22:50:33.078073','2026-10-01 22:50:40.981475');
-INSERT INTO "agent_sessions" VALUES(5,1,'implementer','stub',NULL,'high','Implementer',7,'terminal_7',NULL,'running','unknown','2026-10-01 22:50:36.468275',5,'2026-10-01 22:50:35.783853',NULL);
-INSERT INTO "agent_sessions" VALUES(6,1,'code_reviewer','stub',NULL,'high','Code Review',8,'terminal_8',NULL,'running','unknown','2026-10-01 22:50:39.312518',6,'2026-10-01 22:50:38.584365',NULL);
-INSERT INTO "agent_sessions" VALUES(7,1,'security_reviewer','stub',NULL,'high','Security',9,'terminal_9',NULL,'running','unknown','2026-10-01 22:50:41.675916',7,'2026-10-01 22:50:40.996897',NULL);
-INSERT INTO "agent_sessions" VALUES(8,1,'architect','stub',NULL,'high','Architect',10,'terminal_10',NULL,'running','unknown','2026-10-01 22:50:44.379232',8,'2026-10-01 22:50:43.665048',NULL);
+INSERT INTO "agent_sessions" VALUES(1,1,'architect','stub',NULL,'high','Architect',3,'terminal_3',NULL,'stopped','unknown','2026-12-23 00:44:02.268634',1,'2026-12-23 00:44:01.858815','2026-12-23 00:44:18.962641');
+INSERT INTO "agent_sessions" VALUES(2,1,'implementer','stub',NULL,'high','Implementer',4,'terminal_4',NULL,'stopped','unknown','2026-12-23 00:44:04.944127',2,'2026-12-23 00:44:04.406076','2026-12-23 00:44:10.199297');
+INSERT INTO "agent_sessions" VALUES(3,1,'code_reviewer','stub',NULL,'high','Code Review',5,'terminal_5',NULL,'stopped','unknown','2026-12-23 00:44:06.272218',3,'2026-12-23 00:44:05.691068','2026-12-23 00:44:12.869734');
+INSERT INTO "agent_sessions" VALUES(4,1,'security_reviewer','stub',NULL,'high','Security',6,'terminal_6',NULL,'stopped','unknown','2026-12-23 00:44:06.911038',4,'2026-12-23 00:44:06.254570','2026-12-23 00:44:14.932362');
+INSERT INTO "agent_sessions" VALUES(5,1,'implementer','stub',NULL,'high','Implementer',7,'terminal_7',NULL,'running','unknown','2026-12-23 00:44:10.826380',5,'2026-12-23 00:44:10.241005',NULL);
+INSERT INTO "agent_sessions" VALUES(6,1,'code_reviewer','stub',NULL,'high','Code Review',8,'terminal_8',NULL,'running','unknown','2026-12-23 00:44:13.483030',6,'2026-12-23 00:44:12.895736',NULL);
+INSERT INTO "agent_sessions" VALUES(7,1,'security_reviewer','stub',NULL,'high','Security',9,'terminal_9',NULL,'running','unknown','2026-12-23 00:44:15.583527',7,'2026-12-23 00:44:14.958364',NULL);
+INSERT INTO "agent_sessions" VALUES(8,1,'architect','stub',NULL,'high','Architect',10,'terminal_10',NULL,'running','unknown','2026-12-23 00:44:19.565977',8,'2026-12-23 00:44:18.988231',NULL);
 CREATE TABLE autopilot_tasks (
 	uid VARCHAR(36) NOT NULL, 
 	task_id INTEGER NOT NULL, 
 	ticket_key VARCHAR(64) NOT NULL, 
-	released_at DATETIME, ticket_digest VARCHAR(64), approved_sha VARCHAR(64), pr_ready_at DATETIME, 
+	released_at DATETIME, 
+	ticket_digest VARCHAR(64), 
+	approved_sha VARCHAR(64), 
+	pr_ready_at DATETIME, 
+	reporter_question JSON, 
 	PRIMARY KEY (uid), 
 	UNIQUE (task_id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE
 );
-INSERT INTO "autopilot_tasks" VALUES('00000000-0000-4000-8000-000000000003',1,'EX-1','2026-12-22 09:00:00.000000',NULL,NULL,NULL);
+INSERT INTO "autopilot_tasks" VALUES('00000000-0000-4000-8000-000000000003',1,'EX-1','2026-12-22 09:00:00.000000',NULL,NULL,NULL,NULL);
 CREATE TABLE autopilot_tickets (
 	ticket_key VARCHAR(64) NOT NULL, 
 	state VARCHAR(16) NOT NULL, 
@@ -82,9 +87,10 @@ CREATE TABLE autopilot_tickets (
 	linked JSON, 
 	created_at DATETIME NOT NULL, 
 	updated_at DATETIME NOT NULL, 
+	other_reporter BOOLEAN NOT NULL, 
 	PRIMARY KEY (ticket_key)
 );
-INSERT INTO "autopilot_tickets" VALUES('EX-1','STARTED',NULL,'[{"repository": "/r \u2014 \u00fcn\u00efcode", "baseBranch": "main"}]','[]','2026-12-22 09:00:00.000000','2026-12-22 09:00:00.000000');
+INSERT INTO "autopilot_tickets" VALUES('EX-1','STARTED',NULL,'[{"repository": "/r \u2014 \u00fcn\u00efcode", "baseBranch": "main"}]','[]','2026-12-22 09:00:00.000000','2026-12-22 09:00:00.000000',0);
 CREATE TABLE chat_threads (
 	id INTEGER NOT NULL, 
 	task_id INTEGER NOT NULL, 
@@ -152,14 +158,14 @@ CREATE TABLE node_runs (
 	FOREIGN KEY(task_id) REFERENCES tasks (id), 
 	FOREIGN KEY(node_id) REFERENCES workflow_nodes (id)
 );
-INSERT INTO "node_runs" VALUES(1,1,1,1,1,'COMPLETED','stub',NULL,'high','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\01','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\01\prompt.md','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\01\result.json',NULL,'{"status": "completed", "summary": "Stub discovery complete", "complexity": "Low", "affectedComponents": ["STUB_NOTES.md"], "assumptions": [], "risks": [], "openQuestions": []}',NULL,NULL,'2026-10-01 22:50:28.904164','2026-10-01 22:50:30.960497');
-INSERT INTO "node_runs" VALUES(2,1,3,1,1,'COMPLETED','stub',NULL,'high','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\01','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\01\prompt.md','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\01\result.json',NULL,'{"status": "completed", "summary": "Stub implementation: appended to STUB_NOTES.md", "filesChanged": ["STUB_NOTES.md"], "tests": {"executed": 1, "passed": 1, "failed": 0, "notes": null}, "assumptions": [], "knownIssues": [], "findingResponses": [], "checkpointSha": null}',NULL,NULL,'2026-10-01 22:50:31.191215','2026-10-01 22:50:32.324613');
-INSERT INTO "node_runs" VALUES(3,1,4,1,1,'COMPLETED','stub',NULL,'high','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\01','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\01\prompt.md','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\01\result.json','fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa','{"status": "completed", "reviewedSha": "fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa", "verdict": "changes_required", "summary": "Stub review", "findings": [{"id": "CODE-001", "severity": "medium", "blocking": true, "file": "STUB_NOTES.md", "line": 1, "title": "Stub finding iteration 1", "description": "Canned finding", "recommendation": "Fix it"}]}',NULL,NULL,'2026-10-01 22:50:32.370274','2026-10-01 22:50:33.754489');
-INSERT INTO "node_runs" VALUES(4,1,5,1,1,'COMPLETED','stub',NULL,'high','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\01','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\01\prompt.md','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\01\result.json','fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa','{"status": "completed", "reviewedSha": "fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa", "verdict": "changes_required", "summary": "Stub review", "findings": [{"id": "SEC-001", "severity": "medium", "blocking": true, "file": "STUB_NOTES.md", "line": 1, "title": "Stub finding iteration 1", "description": "Canned finding", "recommendation": "Fix it"}]}',NULL,NULL,'2026-10-01 22:50:33.057374','2026-10-01 22:50:34.024564');
-INSERT INTO "node_runs" VALUES(5,1,3,2,2,'COMPLETED','stub',NULL,'high','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\02','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\02\prompt.md','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\02\result.json','fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa','{"status": "completed", "summary": "Stub implementation: appended to STUB_NOTES.md", "filesChanged": ["STUB_NOTES.md"], "tests": {"executed": 1, "passed": 1, "failed": 0, "notes": null}, "assumptions": [], "knownIssues": [], "findingResponses": [{"id": "CODE-001", "action": "fixed", "rationale": "Stub: appended a new line to STUB_NOTES.md"}, {"id": "SEC-001", "action": "fixed", "rationale": "Stub: appended a new line to STUB_NOTES.md"}], "checkpointSha": null}',NULL,NULL,'2026-10-01 22:50:35.765096','2026-10-01 22:50:36.911848');
-INSERT INTO "node_runs" VALUES(6,1,4,2,2,'COMPLETED','stub',NULL,'high','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\02','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\02\prompt.md','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\02\result.json','9122eb45e78b1a318d781749fc8ca56906ba4975','{"status": "completed", "reviewedSha": "9122eb45e78b1a318d781749fc8ca56906ba4975", "verdict": "approved", "summary": "Stub review", "findings": [], "priorFindings": [{"id": "CODE-001", "status": "fixed", "evidence": "STUB_NOTES.md:1"}]}',NULL,NULL,'2026-10-01 22:50:38.569744','2026-10-01 22:50:41.657218');
-INSERT INTO "node_runs" VALUES(7,1,5,2,2,'COMPLETED','stub',NULL,'high','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\02','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\02\prompt.md','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\02\result.json','9122eb45e78b1a318d781749fc8ca56906ba4975','{"status": "completed", "reviewedSha": "9122eb45e78b1a318d781749fc8ca56906ba4975", "verdict": "approved", "summary": "Stub review", "findings": [], "priorFindings": [{"id": "SEC-001", "status": "fixed", "evidence": "STUB_NOTES.md:1"}]}',NULL,NULL,'2026-10-01 22:50:40.983072','2026-10-01 22:50:41.942558');
-INSERT INTO "node_runs" VALUES(8,1,7,1,2,'COMPLETED','stub',NULL,'high','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\02','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\02\prompt.md','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\02\result.json','9122eb45e78b1a318d781749fc8ca56906ba4975','{"status": "completed", "taskSummary": "Stub task", "complexity": "Low", "complexityScore": 2, "originalScope": null, "implementationPerformed": null, "filesAffected": [], "keyFindings": [], "reviewFindings": null, "fixesMade": null, "testsPerformed": "One stub assertion passed; no live application tests.", "knownLimitations": [], "outstandingUncertainty": [], "regressionRisk": "LOW", "securityRisk": "LOW", "overallRisk": "LOW", "riskFactors": [], "humanReviewRecommendation": "LOW: normal PR review is sufficient", "requirementsVerified": true, "finalSha": "9122eb45e78b1a318d781749fc8ca56906ba4975", "reviewIterations": 2}',NULL,NULL,'2026-10-01 22:50:43.651025','2026-10-01 22:50:44.577015');
+INSERT INTO "node_runs" VALUES(1,1,1,1,1,'COMPLETED','stub',NULL,'high','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\01','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\01\prompt.md','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\01\result.json',NULL,'{"status": "completed", "summary": "Stub discovery complete", "complexity": "Low", "affectedComponents": ["STUB_NOTES.md"], "assumptions": [], "risks": [], "openQuestions": []}',NULL,NULL,'2026-12-23 00:44:01.832530','2026-12-23 00:44:04.165765');
+INSERT INTO "node_runs" VALUES(2,1,3,1,1,'COMPLETED','stub',NULL,'high','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\01','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\01\prompt.md','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\01\result.json',NULL,'{"status": "completed", "summary": "Stub implementation: appended to STUB_NOTES.md", "filesChanged": ["STUB_NOTES.md"], "tests": {"executed": 1, "passed": 1, "failed": 0, "notes": null}, "assumptions": [], "knownIssues": [], "findingResponses": [], "checkpointSha": null}',NULL,NULL,'2026-12-23 00:44:04.384887','2026-12-23 00:44:05.615669');
+INSERT INTO "node_runs" VALUES(3,1,4,1,1,'COMPLETED','stub',NULL,'high','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\01','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\01\prompt.md','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\01\result.json','779416763791b001cf1a023e88df17e7a2169521','{"status": "completed", "reviewedSha": "779416763791b001cf1a023e88df17e7a2169521", "verdict": "changes_required", "summary": "Stub review", "findings": [{"id": "CODE-001", "severity": "medium", "blocking": true, "file": "STUB_NOTES.md", "line": 1, "title": "Stub finding iteration 1", "description": "Canned finding", "recommendation": "Fix it"}]}',NULL,NULL,'2026-12-23 00:44:05.666588','2026-12-23 00:44:06.895549');
+INSERT INTO "node_runs" VALUES(4,1,5,1,1,'COMPLETED','stub',NULL,'high','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\01','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\01\prompt.md','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\01\result.json','779416763791b001cf1a023e88df17e7a2169521','{"status": "completed", "reviewedSha": "779416763791b001cf1a023e88df17e7a2169521", "verdict": "changes_required", "summary": "Stub review", "findings": [{"id": "SEC-001", "severity": "medium", "blocking": true, "file": "STUB_NOTES.md", "line": 1, "title": "Stub finding iteration 1", "description": "Canned finding", "recommendation": "Fix it"}]}',NULL,NULL,'2026-12-23 00:44:06.230677','2026-12-23 00:44:08.766535');
+INSERT INTO "node_runs" VALUES(5,1,3,2,2,'COMPLETED','stub',NULL,'high','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\02','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\02\prompt.md','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\02\result.json','779416763791b001cf1a023e88df17e7a2169521','{"status": "completed", "summary": "Stub implementation: appended to STUB_NOTES.md", "filesChanged": ["STUB_NOTES.md"], "tests": {"executed": 1, "passed": 1, "failed": 0, "notes": null}, "assumptions": [], "knownIssues": [], "findingResponses": [{"id": "CODE-001", "action": "fixed", "rationale": "Stub: appended a new line to STUB_NOTES.md"}, {"id": "SEC-001", "action": "fixed", "rationale": "Stub: appended a new line to STUB_NOTES.md"}], "checkpointSha": null}',NULL,NULL,'2026-12-23 00:44:10.215245','2026-12-23 00:44:11.393907');
+INSERT INTO "node_runs" VALUES(6,1,4,2,2,'COMPLETED','stub',NULL,'high','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\02','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\02\prompt.md','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\02\result.json','f5a634c9091831d2ef8da33045d35460dc3265ee','{"status": "completed", "reviewedSha": "f5a634c9091831d2ef8da33045d35460dc3265ee", "verdict": "approved", "summary": "Stub review", "findings": [], "priorFindings": [{"id": "CODE-001", "status": "fixed", "evidence": "STUB_NOTES.md:1"}]}',NULL,NULL,'2026-12-23 00:44:12.871448','2026-12-23 00:44:15.560968');
+INSERT INTO "node_runs" VALUES(7,1,5,2,2,'COMPLETED','stub',NULL,'high','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\02','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\02\prompt.md','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\02\result.json','f5a634c9091831d2ef8da33045d35460dc3265ee','{"status": "completed", "reviewedSha": "f5a634c9091831d2ef8da33045d35460dc3265ee", "verdict": "approved", "summary": "Stub review", "findings": [], "priorFindings": [{"id": "SEC-001", "status": "fixed", "evidence": "STUB_NOTES.md:1"}]}',NULL,NULL,'2026-12-23 00:44:14.934027','2026-12-23 00:44:17.465718');
+INSERT INTO "node_runs" VALUES(8,1,7,1,2,'COMPLETED','stub',NULL,'high','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\02','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\02\prompt.md','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\02\result.json','f5a634c9091831d2ef8da33045d35460dc3265ee','{"status": "completed", "taskSummary": "Stub task", "complexity": "Low", "complexityScore": 2, "originalScope": null, "implementationPerformed": null, "filesAffected": [], "keyFindings": [], "reviewFindings": null, "fixesMade": null, "testsPerformed": "One stub assertion passed; no live application tests.", "knownLimitations": [], "outstandingUncertainty": [], "regressionRisk": "LOW", "securityRisk": "LOW", "overallRisk": "LOW", "riskFactors": [], "humanReviewRecommendation": "LOW: normal PR review is sufficient", "requirementsVerified": true, "finalSha": "f5a634c9091831d2ef8da33045d35460dc3265ee", "reviewIterations": 2}',NULL,NULL,'2026-12-23 00:44:18.964168','2026-12-23 00:44:19.932524');
 CREATE TABLE process_leases (
 	id VARCHAR(36) NOT NULL, 
 	session_id INTEGER NOT NULL, 
@@ -170,14 +176,14 @@ CREATE TABLE process_leases (
 	UNIQUE (launch_run_id), 
 	FOREIGN KEY(launch_run_id) REFERENCES node_runs (id)
 );
-INSERT INTO "process_leases" VALUES('9836a131-2071-4c92-a686-29db83b37842',1,1);
-INSERT INTO "process_leases" VALUES('5d6787ce-50f5-41bd-af22-99fc79548796',2,2);
-INSERT INTO "process_leases" VALUES('81452e13-8388-4a91-aaf0-138a360adc91',3,3);
-INSERT INTO "process_leases" VALUES('a942d360-1c54-4082-b68f-94bb2eb58788',4,4);
-INSERT INTO "process_leases" VALUES('65b16718-ee46-4bbd-be9a-bdaf5efbde9f',5,5);
-INSERT INTO "process_leases" VALUES('8da4737c-7884-42f5-ba1f-33b962290d8c',6,6);
-INSERT INTO "process_leases" VALUES('c2e5c78b-fd6c-429f-9bee-6791b990aee0',7,7);
-INSERT INTO "process_leases" VALUES('117a48d5-b240-45b5-b579-e8567135aa8f',8,8);
+INSERT INTO "process_leases" VALUES('34fc7e51-1c29-4c28-b295-27ad831db9cc',1,1);
+INSERT INTO "process_leases" VALUES('144ab919-4d61-4522-9086-1bbc38bfb4d9',2,2);
+INSERT INTO "process_leases" VALUES('6b86c976-032b-4346-8fef-db2d9c021061',3,3);
+INSERT INTO "process_leases" VALUES('f56d5e34-0223-41af-9e67-d0de9f5d5814',4,4);
+INSERT INTO "process_leases" VALUES('d29ee8ec-dc28-43e4-ad1c-9ea39bda4c16',5,5);
+INSERT INTO "process_leases" VALUES('60e4d10d-c426-4f6f-88bc-79c7ad73e0db',6,6);
+INSERT INTO "process_leases" VALUES('2609ba38-853c-41a6-8396-b7b3b067d810',7,7);
+INSERT INTO "process_leases" VALUES('e436a82f-3e1f-4097-9abf-698a0ce1a0c5',8,8);
 CREATE TABLE projects (
 	id INTEGER NOT NULL, 
 	slug VARCHAR(64) NOT NULL, 
@@ -205,7 +211,7 @@ CREATE TABLE requirements_approvals (
 	UNIQUE (task_id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
-INSERT INTO "requirements_approvals" VALUES('9bff7d54-6672-46f3-919c-6183158abef5',1,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08','{"requirements": "# Requirements\n\n- Add STUB_NOTES.md describing the change.\n", "acceptanceCriteria": "# Acceptance criteria\n\n- STUB_NOTES.md exists.\n", "assumptions": "# Assumptions\n\n- None.\n", "implementationPlan": "# Plan\n\n1. Create STUB_NOTES.md.\n", "risks": "# Risks\n\n- None.\n"}','2026-10-01 22:50:31.144207');
+INSERT INTO "requirements_approvals" VALUES('56291b74-e9c2-41e6-b1ef-a1dbf4b8e233',1,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08','{"requirements": "# Requirements\n\n- Add STUB_NOTES.md describing the change.\n", "acceptanceCriteria": "# Acceptance criteria\n\n- STUB_NOTES.md exists.\n", "assumptions": "# Assumptions\n\n- None.\n", "implementationPlan": "# Plan\n\n1. Create STUB_NOTES.md.\n", "risks": "# Risks\n\n- None.\n"}','2026-12-23 00:44:04.306557');
 CREATE TABLE review_findings (
 	id INTEGER NOT NULL, 
 	task_id INTEGER NOT NULL, 
@@ -228,12 +234,14 @@ CREATE TABLE review_findings (
 	response VARCHAR(16), 
 	response_note TEXT, 
 	created_at DATETIME NOT NULL, 
-	resolved_at DATETIME, end_line INTEGER, evidence TEXT, 
+	resolved_at DATETIME, 
+	end_line INTEGER, 
+	evidence TEXT, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
-INSERT INTO "review_findings" VALUES(1,1,3,'CODE-001','code-review',1,'fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa','medium',1,'STUB_NOTES.md',1,'Stub finding iteration 1','Canned finding','Fix it','resolved',NULL,1,'STUB_NOTES.md:1','fixed','Stub: appended a new line to STUB_NOTES.md','2026-10-01 22:50:33.756382','2026-10-01 22:50:41.656508',NULL,NULL);
-INSERT INTO "review_findings" VALUES(2,1,4,'SEC-001','security-review',1,'fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa','medium',1,'STUB_NOTES.md',1,'Stub finding iteration 1','Canned finding','Fix it','resolved',NULL,1,'STUB_NOTES.md:1','fixed','Stub: appended a new line to STUB_NOTES.md','2026-10-01 22:50:34.026028','2026-10-01 22:50:41.941844',NULL,NULL);
+INSERT INTO "review_findings" VALUES(1,1,3,'CODE-001','code-review',1,'779416763791b001cf1a023e88df17e7a2169521','medium',1,'STUB_NOTES.md',1,'Stub finding iteration 1','Canned finding','Fix it','resolved',NULL,1,'STUB_NOTES.md:1','fixed','Stub: appended a new line to STUB_NOTES.md','2026-12-23 00:44:06.897423','2026-12-23 00:44:15.560175',NULL,NULL);
+INSERT INTO "review_findings" VALUES(2,1,4,'SEC-001','security-review',1,'779416763791b001cf1a023e88df17e7a2169521','medium',1,'STUB_NOTES.md',1,'Stub finding iteration 1','Canned finding','Fix it','resolved',NULL,1,'STUB_NOTES.md:1','fixed','Stub: appended a new line to STUB_NOTES.md','2026-12-23 00:44:08.767200','2026-12-23 00:44:17.464966',NULL,NULL);
 CREATE TABLE run_evidence (
 	uid VARCHAR(36) NOT NULL, 
 	run_id INTEGER NOT NULL, 
@@ -246,14 +254,14 @@ CREATE TABLE run_evidence (
 	UNIQUE (run_id), 
 	FOREIGN KEY(run_id) REFERENCES node_runs (id)
 );
-INSERT INTO "run_evidence" VALUES('9741ccb7-b271-4c54-b012-1e1d87626aaa',1,NULL,NULL,NULL,NULL,'unknown');
-INSERT INTO "run_evidence" VALUES('1282ff94-18f9-4ef2-b66b-c9a78da62658',2,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08','{"sha": "fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa", "commands": [{"command": ["D:\\Dev\\AgentFlow\\backend\\.venv\\Scripts\\python.exe", "-c", "import subprocess, pathlib; root = subprocess.check_output([''git'', ''rev-parse'', ''--show-toplevel''], text=True).strip(); assert pathlib.Path(root, ''STUB_NOTES.md'').exists(), ''STUB_NOTES.md missing''"], "exitCode": 0, "output": ""}], "passed": true}',NULL,NULL,'unknown');
-INSERT INTO "run_evidence" VALUES('e3b34327-21c0-4b80-a2e6-826802535b48',3,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
-INSERT INTO "run_evidence" VALUES('7fd05d91-3df0-41a6-9109-09958e80f5e1',4,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
-INSERT INTO "run_evidence" VALUES('9eb63bb4-5941-4eb5-8d5d-1e79cdd22a65',5,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08','{"sha": "9122eb45e78b1a318d781749fc8ca56906ba4975", "commands": [{"command": ["D:\\Dev\\AgentFlow\\backend\\.venv\\Scripts\\python.exe", "-c", "import subprocess, pathlib; root = subprocess.check_output([''git'', ''rev-parse'', ''--show-toplevel''], text=True).strip(); assert pathlib.Path(root, ''STUB_NOTES.md'').exists(), ''STUB_NOTES.md missing''"], "exitCode": 0, "output": ""}], "passed": true}',NULL,NULL,'unknown');
-INSERT INTO "run_evidence" VALUES('a1086dfe-763f-4018-b7e3-21face77a360',6,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
-INSERT INTO "run_evidence" VALUES('614cc71c-3edd-47ae-ac22-e9c78d6f2f63',7,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
-INSERT INTO "run_evidence" VALUES('0e5f4a0c-dbe3-41c4-a1fc-402e902326ed',8,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
+INSERT INTO "run_evidence" VALUES('98c6c119-f8a8-4bec-920d-22aecece8d28',1,NULL,NULL,NULL,NULL,'unknown');
+INSERT INTO "run_evidence" VALUES('f86ba6b0-a4d5-4844-a63f-2a312fce1724',2,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08','{"sha": "779416763791b001cf1a023e88df17e7a2169521", "commands": [{"command": ["D:\\Dev\\AgentFlow\\backend\\.venv\\Scripts\\python.exe", "-c", "import subprocess, pathlib; root = subprocess.check_output([''git'', ''rev-parse'', ''--show-toplevel''], text=True).strip(); assert pathlib.Path(root, ''STUB_NOTES.md'').exists(), ''STUB_NOTES.md missing''"], "exitCode": 0, "output": ""}], "passed": true}',NULL,NULL,'unknown');
+INSERT INTO "run_evidence" VALUES('ce47c79e-ba40-4f79-9046-b3d8596e02a0',3,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
+INSERT INTO "run_evidence" VALUES('7784e2d2-a888-49a5-a55a-973246e5c9e5',4,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
+INSERT INTO "run_evidence" VALUES('0397d7f0-7eed-4d30-aa4c-1e52620d7111',5,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08','{"sha": "f5a634c9091831d2ef8da33045d35460dc3265ee", "commands": [{"command": ["D:\\Dev\\AgentFlow\\backend\\.venv\\Scripts\\python.exe", "-c", "import subprocess, pathlib; root = subprocess.check_output([''git'', ''rev-parse'', ''--show-toplevel''], text=True).strip(); assert pathlib.Path(root, ''STUB_NOTES.md'').exists(), ''STUB_NOTES.md missing''"], "exitCode": 0, "output": ""}], "passed": true}',NULL,NULL,'unknown');
+INSERT INTO "run_evidence" VALUES('bbae7909-727f-4fbf-8d11-bc1bf9e280ab',6,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
+INSERT INTO "run_evidence" VALUES('9803a913-a89d-4613-a42c-7a8e2e056416',7,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
+INSERT INTO "run_evidence" VALUES('3af6f8bd-39ee-4bfd-a8da-88118832cbbc',8,'a37ef96d5a34327242b00d7dc0432737b6c0100b6aaef03f28b2c52bf8ee6b08',NULL,NULL,NULL,'unknown');
 CREATE TABLE run_heartbeats (
 	uid VARCHAR(36) NOT NULL, 
 	run_id INTEGER NOT NULL, 
@@ -273,29 +281,29 @@ CREATE TABLE task_artifacts (
 	PRIMARY KEY (id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
-INSERT INTO "task_artifacts" VALUES(1,1,1,'architect-prompt','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\01\prompt.md','2026-10-01 22:50:28.910270');
-INSERT INTO "task_artifacts" VALUES(2,1,1,'architect-result','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\01\result.json','2026-10-01 22:50:30.961031');
-INSERT INTO "task_artifacts" VALUES(3,1,2,'implementer-prompt','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\01\prompt.md','2026-10-01 22:50:31.195593');
-INSERT INTO "task_artifacts" VALUES(4,1,2,'implementer-result','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\01\result.json','2026-10-01 22:50:32.115935');
-INSERT INTO "task_artifacts" VALUES(5,1,3,'code_review-prompt','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\01\prompt.md','2026-10-01 22:50:32.376688');
-INSERT INTO "task_artifacts" VALUES(6,1,4,'security_review-prompt','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\01\prompt.md','2026-10-01 22:50:33.066901');
-INSERT INTO "task_artifacts" VALUES(7,1,3,'code_review-result','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\01\result.json','2026-10-01 22:50:33.750535');
-INSERT INTO "task_artifacts" VALUES(8,1,3,'code-review','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\findings\review-01.json','2026-10-01 22:50:33.756881');
-INSERT INTO "task_artifacts" VALUES(9,1,4,'security_review-result','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\01\result.json','2026-10-01 22:50:34.021620');
-INSERT INTO "task_artifacts" VALUES(10,1,4,'security-review','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\findings\security-01.json','2026-10-01 22:50:34.026295');
-INSERT INTO "task_artifacts" VALUES(11,1,NULL,'consolidated','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\findings\consolidated-01.json','2026-10-01 22:50:34.036644');
-INSERT INTO "task_artifacts" VALUES(12,1,5,'implementer-prompt','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\02\prompt.md','2026-10-01 22:50:35.775823');
-INSERT INTO "task_artifacts" VALUES(13,1,5,'implementer-result','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\implementer\02\result.json','2026-10-01 22:50:36.707045');
-INSERT INTO "task_artifacts" VALUES(14,1,6,'code_review-prompt','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\02\prompt.md','2026-10-01 22:50:38.576467');
-INSERT INTO "task_artifacts" VALUES(15,1,7,'security_review-prompt','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\02\prompt.md','2026-10-01 22:50:40.988945');
-INSERT INTO "task_artifacts" VALUES(16,1,6,'code_review-result','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\code-review\02\result.json','2026-10-01 22:50:41.655258');
-INSERT INTO "task_artifacts" VALUES(17,1,6,'code-review','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\findings\review-02.json','2026-10-01 22:50:41.658198');
-INSERT INTO "task_artifacts" VALUES(18,1,7,'security_review-result','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\security-review\02\result.json','2026-10-01 22:50:41.940626');
-INSERT INTO "task_artifacts" VALUES(19,1,7,'security-review','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\findings\security-02.json','2026-10-01 22:50:41.943385');
-INSERT INTO "task_artifacts" VALUES(20,1,NULL,'consolidated','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\findings\consolidated-02.json','2026-10-01 22:50:41.945610');
-INSERT INTO "task_artifacts" VALUES(21,1,8,'final_architect-prompt','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\02\prompt.md','2026-10-01 22:50:43.657727');
-INSERT INTO "task_artifacts" VALUES(22,1,8,'final_architect-result','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\runs\architect\02\result.json','2026-10-01 22:50:44.578153');
-INSERT INTO "task_artifacts" VALUES(23,1,8,'final-assessment','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B\final\assessment.json','2026-10-01 22:50:44.578155');
+INSERT INTO "task_artifacts" VALUES(1,1,1,'architect-prompt','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\01\prompt.md','2026-12-23 00:44:01.850026');
+INSERT INTO "task_artifacts" VALUES(2,1,1,'architect-result','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\01\result.json','2026-12-23 00:44:04.166595');
+INSERT INTO "task_artifacts" VALUES(3,1,2,'implementer-prompt','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\01\prompt.md','2026-12-23 00:44:04.398712');
+INSERT INTO "task_artifacts" VALUES(4,1,2,'implementer-result','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\01\result.json','2026-12-23 00:44:05.394986');
+INSERT INTO "task_artifacts" VALUES(5,1,3,'code_review-prompt','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\01\prompt.md','2026-12-23 00:44:05.683619');
+INSERT INTO "task_artifacts" VALUES(6,1,4,'security_review-prompt','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\01\prompt.md','2026-12-23 00:44:06.246990');
+INSERT INTO "task_artifacts" VALUES(7,1,3,'code_review-result','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\01\result.json','2026-12-23 00:44:06.892394');
+INSERT INTO "task_artifacts" VALUES(8,1,3,'code-review','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\findings\review-01.json','2026-12-23 00:44:06.897875');
+INSERT INTO "task_artifacts" VALUES(9,1,4,'security_review-result','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\01\result.json','2026-12-23 00:44:08.765183');
+INSERT INTO "task_artifacts" VALUES(10,1,4,'security-review','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\findings\security-01.json','2026-12-23 00:44:08.767316');
+INSERT INTO "task_artifacts" VALUES(11,1,NULL,'consolidated','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\findings\consolidated-01.json','2026-12-23 00:44:08.772123');
+INSERT INTO "task_artifacts" VALUES(12,1,5,'implementer-prompt','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\02\prompt.md','2026-12-23 00:44:10.233791');
+INSERT INTO "task_artifacts" VALUES(13,1,5,'implementer-result','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\implementer\02\result.json','2026-12-23 00:44:11.180225');
+INSERT INTO "task_artifacts" VALUES(14,1,6,'code_review-prompt','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\02\prompt.md','2026-12-23 00:44:12.887922');
+INSERT INTO "task_artifacts" VALUES(15,1,7,'security_review-prompt','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\02\prompt.md','2026-12-23 00:44:14.950166');
+INSERT INTO "task_artifacts" VALUES(16,1,6,'code_review-result','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\code-review\02\result.json','2026-12-23 00:44:15.558812');
+INSERT INTO "task_artifacts" VALUES(17,1,6,'code-review','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\findings\review-02.json','2026-12-23 00:44:15.561948');
+INSERT INTO "task_artifacts" VALUES(18,1,7,'security_review-result','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\security-review\02\result.json','2026-12-23 00:44:17.463871');
+INSERT INTO "task_artifacts" VALUES(19,1,7,'security-review','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\findings\security-02.json','2026-12-23 00:44:17.466546');
+INSERT INTO "task_artifacts" VALUES(20,1,NULL,'consolidated','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\findings\consolidated-02.json','2026-12-23 00:44:17.470134');
+INSERT INTO "task_artifacts" VALUES(21,1,8,'final_architect-prompt','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\02\prompt.md','2026-12-23 00:44:18.980834');
+INSERT INTO "task_artifacts" VALUES(22,1,8,'final_architect-result','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\runs\architect\02\result.json','2026-12-23 00:44:19.933456');
+INSERT INTO "task_artifacts" VALUES(23,1,8,'final-assessment','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837\final\assessment.json','2026-12-23 00:44:19.933459');
 CREATE TABLE tasks (
 	id INTEGER NOT NULL, 
 	jira_key VARCHAR(64) NOT NULL, 
@@ -321,13 +329,16 @@ CREATE TABLE tasks (
 	merged_at DATETIME, 
 	pr_sync_paused BOOLEAN DEFAULT '0' NOT NULL, 
 	merged_head_sha VARCHAR(64), 
+	pr_base_branch VARCHAR(255), 
 	archived_at DATETIME, 
+	project_id INTEGER, 
 	agent_overrides JSON NOT NULL, 
 	created_at DATETIME NOT NULL, 
-	updated_at DATETIME NOT NULL, pr_base_branch VARCHAR(255), project_id INTEGER REFERENCES projects (id), 
-	PRIMARY KEY (id)
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(project_id) REFERENCES projects (id)
 );
-INSERT INTO "tasks" VALUES(1,'FLOW-92B91B',NULL,NULL,'C:\Users\Rob Rodolfo\AppData\Local\Temp\pytest-of-Rob Rodolfo\pytest-856\repo0\repo','C:\Users\Rob Rodolfo\AppData\Local\Temp\pytest-of-Rob Rodolfo\pytest-856\repo0\repo','src','main','agent/FLOW-92B91B','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B','agentflow-FLOW-92B91B','C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\home\tasks\FLOW-92B91B','Contract test context','READY_FOR_PR','Ready for PR. Create the pull request manually from branch agent/FLOW-92B91B',2,3,3,'9122eb45e78b1a318d781749fc8ca56906ba4975',NULL,NULL,NULL,0,NULL,NULL,'{}','2026-10-01 22:50:27.462154','2026-10-01 22:50:44.799001',NULL,1);
+INSERT INTO "tasks" VALUES(1,'FLOW-F34837',NULL,NULL,'C:\Users\dev\AppData\Local\Temp\pytest-of-dev\pytest-1279\repo0\repo','C:\Users\dev\AppData\Local\Temp\pytest-of-dev\pytest-1279\repo0\repo','src','main','agent/FLOW-F34837','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837','agentflow-FLOW-F34837','C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\home\tasks\FLOW-F34837','Contract test context','READY_FOR_PR','Ready for PR. Push branch agent/FLOW-F34837 and open the pull request.',2,3,3,'f5a634c9091831d2ef8da33045d35460dc3265ee',NULL,NULL,NULL,0,NULL,NULL,NULL,1,'{}','2026-12-23 00:44:00.457783','2026-12-23 00:44:20.218580');
 CREATE TABLE workflow_events (
 	id INTEGER NOT NULL, 
 	task_id INTEGER NOT NULL, 
@@ -339,71 +350,71 @@ CREATE TABLE workflow_events (
 	PRIMARY KEY (id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
-INSERT INTO "workflow_events" VALUES(1,1,'2026-10-01 22:50:28.832096','info',NULL,'Task created','{"repository": "C:\\Users\\Rob Rodolfo\\AppData\\Local\\Temp\\pytest-of-Rob Rodolfo\\pytest-856\\repo0\\repo", "baseBranch": "main"}');
-INSERT INTO "workflow_events" VALUES(2,1,'2026-10-01 22:50:28.832098','info',NULL,'Worktree created: C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B on branch agent/FLOW-92B91B','null');
-INSERT INTO "workflow_events" VALUES(3,1,'2026-10-01 22:50:28.832099','info',NULL,'Zellij session created: agentflow-FLOW-92B91B','null');
-INSERT INTO "workflow_events" VALUES(4,1,'2026-10-01 22:50:28.922094','info','architect','Architect → RUNNING: Launching agent','null');
-INSERT INTO "workflow_events" VALUES(5,1,'2026-10-01 22:50:29.337788','info','architect','Architect started: stub in zellij tab ''Architect'' (cwd C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B\src)','{"harness": "stub", "requestedModel": null}');
-INSERT INTO "workflow_events" VALUES(6,1,'2026-10-01 22:50:29.337790','info','architect','Architect → RUNNING: Run #1 (stub)','null');
-INSERT INTO "workflow_events" VALUES(7,1,'2026-10-01 22:50:29.857345','info','architect','Architect → WAITING_FOR_USER: Input required','null');
-INSERT INTO "workflow_events" VALUES(8,1,'2026-10-01 22:50:29.857347','warning','architect','Architect asked: Stub question: should this apply to all tenants?','null');
-INSERT INTO "workflow_events" VALUES(9,1,'2026-10-01 22:50:30.324180','info','architect','Architect → RUNNING: All replies sent; agent resumed','null');
-INSERT INTO "workflow_events" VALUES(10,1,'2026-10-01 22:50:30.324182','info','architect','Human replied to question d06f9a97-00c5-4ddb-aa74-0772c704947a','null');
-INSERT INTO "workflow_events" VALUES(11,1,'2026-10-01 22:50:30.961228','info','architect','Architect → COMPLETED: Stub discovery complete','null');
-INSERT INTO "workflow_events" VALUES(12,1,'2026-10-01 22:50:30.961230','info','requirements_gate','Requirements Approval → WAITING_FOR_APPROVAL: Review requirements and approve','null');
-INSERT INTO "workflow_events" VALUES(13,1,'2026-10-01 22:50:31.145127','info','requirements_gate','Requirements Approval → COMPLETED: Requirements approved','null');
-INSERT INTO "workflow_events" VALUES(14,1,'2026-10-01 22:50:31.145129','info',NULL,'Requirements approved','null');
-INSERT INTO "workflow_events" VALUES(15,1,'2026-10-01 22:50:31.145130','info','implementer','Implementer → READY','null');
-INSERT INTO "workflow_events" VALUES(16,1,'2026-10-01 22:50:31.204256','info','implementer','Implementer → RUNNING: Launching agent','null');
-INSERT INTO "workflow_events" VALUES(17,1,'2026-10-01 22:50:31.682837','info','implementer','Implementer started: stub in zellij tab ''Implementer'' (cwd C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B\src)','{"harness": "stub", "requestedModel": null}');
-INSERT INTO "workflow_events" VALUES(18,1,'2026-10-01 22:50:31.682840','info','implementer','Implementer → RUNNING: Run #1 (stub)','null');
-INSERT INTO "workflow_events" VALUES(19,1,'2026-10-01 22:50:32.326016','info','implementer','Implementer → COMPLETED: Stub implementation: appended to STUB_NOTES.md','null');
-INSERT INTO "workflow_events" VALUES(20,1,'2026-10-01 22:50:32.326018','info','implementer','Checkpoint SHA fe1a3dbcc2 (committed)','{"sha": "fe1a3dbcc2e3ef0c998fb88d0476127bf8bdfaaa"}');
-INSERT INTO "workflow_events" VALUES(21,1,'2026-10-01 22:50:32.326019','info','code_review','Code Review → READY','null');
-INSERT INTO "workflow_events" VALUES(22,1,'2026-10-01 22:50:32.326020','info','security_review','Security Review → READY','null');
-INSERT INTO "workflow_events" VALUES(23,1,'2026-10-01 22:50:32.384805','info','code_review','Code Review → RUNNING: Launching agent','null');
-INSERT INTO "workflow_events" VALUES(24,1,'2026-10-01 22:50:33.007036','info','code_review','Code Review started: stub in zellij tab ''Code Review'' (cwd C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B\src)','{"harness": "stub", "requestedModel": null}');
-INSERT INTO "workflow_events" VALUES(25,1,'2026-10-01 22:50:33.007038','info','code_review','Code Review → RUNNING: Run #1 (stub)','null');
-INSERT INTO "workflow_events" VALUES(26,1,'2026-10-01 22:50:33.078699','info','security_review','Security Review → RUNNING: Launching agent','null');
-INSERT INTO "workflow_events" VALUES(27,1,'2026-10-01 22:50:33.715896','info','security_review','Security Review started: stub in zellij tab ''Security'' (cwd C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B\src)','{"harness": "stub", "requestedModel": null}');
-INSERT INTO "workflow_events" VALUES(28,1,'2026-10-01 22:50:33.715899','info','security_review','Security Review → RUNNING: Run #1 (stub)','null');
-INSERT INTO "workflow_events" VALUES(29,1,'2026-10-01 22:50:33.757065','info','code_review','Code Review → COMPLETED: 1 finding(s), 1 blocking — changes_required','null');
-INSERT INTO "workflow_events" VALUES(30,1,'2026-10-01 22:50:34.026634','info','security_review','Security Review → COMPLETED: 1 finding(s), 1 blocking — changes_required','null');
-INSERT INTO "workflow_events" VALUES(31,1,'2026-10-01 22:50:34.026637','info','consolidate','Consolidate Findings → READY','null');
-INSERT INTO "workflow_events" VALUES(32,1,'2026-10-01 22:50:34.026638','info','consolidate','Consolidate Findings → RUNNING','null');
-INSERT INTO "workflow_events" VALUES(33,1,'2026-10-01 22:50:34.037027','info','consolidate','Consolidate Findings → COMPLETED: Iteration 1: 2 blocking finding(s) → Implementer fixes','null');
-INSERT INTO "workflow_events" VALUES(34,1,'2026-10-01 22:50:34.037030','info','implementer','Implementer → READY: Fix 2 finding(s) from iteration 1','null');
-INSERT INTO "workflow_events" VALUES(35,1,'2026-10-01 22:50:35.784508','info','implementer','Implementer → RUNNING: Launching agent','null');
-INSERT INTO "workflow_events" VALUES(36,1,'2026-10-01 22:50:36.418100','info','implementer','Implementer started: stub in zellij tab ''Implementer'' (cwd C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B\src)','{"harness": "stub", "requestedModel": null}');
-INSERT INTO "workflow_events" VALUES(37,1,'2026-10-01 22:50:36.418103','info','implementer','Implementer → RUNNING: Run #2 (stub)','null');
-INSERT INTO "workflow_events" VALUES(38,1,'2026-10-01 22:50:36.915862','info','implementer','Implementer → COMPLETED: Stub implementation: appended to STUB_NOTES.md','null');
-INSERT INTO "workflow_events" VALUES(39,1,'2026-10-01 22:50:36.915864','info','implementer','Checkpoint SHA 9122eb45e7 (committed)','{"sha": "9122eb45e78b1a318d781749fc8ca56906ba4975"}');
-INSERT INTO "workflow_events" VALUES(40,1,'2026-10-01 22:50:36.915865','info','code_review','Code Review → READY','null');
-INSERT INTO "workflow_events" VALUES(41,1,'2026-10-01 22:50:36.915865','info','security_review','Security Review → READY','null');
-INSERT INTO "workflow_events" VALUES(42,1,'2026-10-01 22:50:36.915866','info','consolidate','Consolidate Findings → PENDING','null');
-INSERT INTO "workflow_events" VALUES(43,1,'2026-10-01 22:50:38.584549','info','code_review','Starting Code Review in a fresh conversation for review round 2','null');
-INSERT INTO "workflow_events" VALUES(44,1,'2026-10-01 22:50:38.585270','info','code_review','Code Review → RUNNING: Launching agent','null');
-INSERT INTO "workflow_events" VALUES(45,1,'2026-10-01 22:50:39.257346','info','code_review','Code Review started: stub in zellij tab ''Code Review'' (cwd C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B\src)','{"harness": "stub", "requestedModel": null}');
-INSERT INTO "workflow_events" VALUES(46,1,'2026-10-01 22:50:39.257351','info','code_review','Code Review → RUNNING: Run #2 (stub)','null');
-INSERT INTO "workflow_events" VALUES(47,1,'2026-10-01 22:50:40.997045','info','security_review','Starting Security in a fresh conversation for review round 2','null');
-INSERT INTO "workflow_events" VALUES(48,1,'2026-10-01 22:50:40.997683','info','security_review','Security Review → RUNNING: Launching agent','null');
-INSERT INTO "workflow_events" VALUES(49,1,'2026-10-01 22:50:41.619499','info','security_review','Security Review started: stub in zellij tab ''Security'' (cwd C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B\src)','{"harness": "stub", "requestedModel": null}');
-INSERT INTO "workflow_events" VALUES(50,1,'2026-10-01 22:50:41.619502','info','security_review','Security Review → RUNNING: Run #2 (stub)','null');
-INSERT INTO "workflow_events" VALUES(51,1,'2026-10-01 22:50:41.658335','info','code_review','Code Review → COMPLETED: 0 finding(s), 0 blocking — approved','null');
-INSERT INTO "workflow_events" VALUES(52,1,'2026-10-01 22:50:41.943569','info','security_review','Security Review → COMPLETED: 0 finding(s), 0 blocking — approved','null');
-INSERT INTO "workflow_events" VALUES(53,1,'2026-10-01 22:50:41.943570','info','consolidate','Consolidate Findings → READY','null');
-INSERT INTO "workflow_events" VALUES(54,1,'2026-10-01 22:50:41.943571','info','consolidate','Consolidate Findings → RUNNING','null');
-INSERT INTO "workflow_events" VALUES(55,1,'2026-10-01 22:50:41.945779','info','consolidate','Consolidate Findings → COMPLETED: Iteration 2: no blocking findings — reviews passed','null');
-INSERT INTO "workflow_events" VALUES(56,1,'2026-10-01 22:50:41.945780','info',NULL,'Code Review passed and Security Review passed','null');
-INSERT INTO "workflow_events" VALUES(57,1,'2026-10-01 22:50:41.945781','info','final_architect','Final Architect Verification → READY','null');
-INSERT INTO "workflow_events" VALUES(58,1,'2026-10-01 22:50:43.665625','info','final_architect','Final Architect Verification → RUNNING: Launching agent','null');
-INSERT INTO "workflow_events" VALUES(59,1,'2026-10-01 22:50:44.328872','info','final_architect','Final Architect Verification started: stub in zellij tab ''Architect'' (cwd C:\Users\Rob Rodolfo\AppData\Local\Temp\agentflow-contract-python-gc47jxyk\worktrees\FLOW-92B91B\src)','{"harness": "stub", "requestedModel": null}');
-INSERT INTO "workflow_events" VALUES(60,1,'2026-10-01 22:50:44.328875','info','final_architect','Final Architect Verification → RUNNING: Run #1 (stub)','null');
-INSERT INTO "workflow_events" VALUES(61,1,'2026-10-01 22:50:44.578525','info','final_architect','Final Architect Verification → COMPLETED: Assessment received. Risk LOW','null');
-INSERT INTO "workflow_events" VALUES(62,1,'2026-10-01 22:50:44.578527','info',NULL,'Final assessment received. Risk: LOW','null');
-INSERT INTO "workflow_events" VALUES(63,1,'2026-10-01 22:50:44.581777','info','ready_for_pr','Ready for PR → WAITING_FOR_APPROVAL: Confirm the assessment to mark Ready for PR','null');
-INSERT INTO "workflow_events" VALUES(64,1,'2026-10-01 22:50:44.799254','info','ready_for_pr','Ready for PR → COMPLETED: Ready for PR','null');
-INSERT INTO "workflow_events" VALUES(65,1,'2026-10-01 22:50:44.799255','info',NULL,'Task is READY_FOR_PR','null');
+INSERT INTO "workflow_events" VALUES(1,1,'2026-12-23 00:44:01.729408','info',NULL,'Task created','{"repository": "C:\\Users\\dev\\AppData\\Local\\Temp\\pytest-of-dev\\pytest-1279\\repo0\\repo", "baseBranch": "main"}');
+INSERT INTO "workflow_events" VALUES(2,1,'2026-12-23 00:44:01.729411','info',NULL,'Worktree created: C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837 on branch agent/FLOW-F34837','null');
+INSERT INTO "workflow_events" VALUES(3,1,'2026-12-23 00:44:01.729412','info',NULL,'Zellij session created: agentflow-FLOW-F34837','null');
+INSERT INTO "workflow_events" VALUES(4,1,'2026-12-23 00:44:01.859999','info','architect','Architect → RUNNING: Launching agent','null');
+INSERT INTO "workflow_events" VALUES(5,1,'2026-12-23 00:44:02.217820','info','architect','Architect started: stub in zellij tab ''Architect'' (cwd C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837\src)','{"harness": "stub", "requestedModel": null}');
+INSERT INTO "workflow_events" VALUES(6,1,'2026-12-23 00:44:02.217823','info','architect','Architect → RUNNING: Run #1 (stub)','null');
+INSERT INTO "workflow_events" VALUES(7,1,'2026-12-23 00:44:02.949351','info','architect','Architect → WAITING_FOR_USER: Input required','null');
+INSERT INTO "workflow_events" VALUES(8,1,'2026-12-23 00:44:02.949353','warning','architect','Architect asked: Stub question: should this apply to all tenants?','null');
+INSERT INTO "workflow_events" VALUES(9,1,'2026-12-23 00:44:03.436274','info','architect','Architect → RUNNING: All replies sent; agent resumed','null');
+INSERT INTO "workflow_events" VALUES(10,1,'2026-12-23 00:44:03.436277','info','architect','Human replied to question f1f314d0-23ea-4da2-891e-60618113ff05','null');
+INSERT INTO "workflow_events" VALUES(11,1,'2026-12-23 00:44:04.166835','info','architect','Architect → COMPLETED: Stub discovery complete','null');
+INSERT INTO "workflow_events" VALUES(12,1,'2026-12-23 00:44:04.166837','info','requirements_gate','Requirements Approval → WAITING_FOR_APPROVAL: Review requirements and approve','null');
+INSERT INTO "workflow_events" VALUES(13,1,'2026-12-23 00:44:04.307355','info','requirements_gate','Requirements Approval → COMPLETED: Requirements approved','null');
+INSERT INTO "workflow_events" VALUES(14,1,'2026-12-23 00:44:04.307357','info',NULL,'Requirements approved','null');
+INSERT INTO "workflow_events" VALUES(15,1,'2026-12-23 00:44:04.307357','info','implementer','Implementer → READY','null');
+INSERT INTO "workflow_events" VALUES(16,1,'2026-12-23 00:44:04.406668','info','implementer','Implementer → RUNNING: Launching agent','null');
+INSERT INTO "workflow_events" VALUES(17,1,'2026-12-23 00:44:04.886879','info','implementer','Implementer started: stub in zellij tab ''Implementer'' (cwd C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837\src)','{"harness": "stub", "requestedModel": null}');
+INSERT INTO "workflow_events" VALUES(18,1,'2026-12-23 00:44:04.886882','info','implementer','Implementer → RUNNING: Run #1 (stub)','null');
+INSERT INTO "workflow_events" VALUES(19,1,'2026-12-23 00:44:05.617053','info','implementer','Implementer → COMPLETED: Stub implementation: appended to STUB_NOTES.md','null');
+INSERT INTO "workflow_events" VALUES(20,1,'2026-12-23 00:44:05.617055','info','implementer','Checkpoint SHA 7794167637 (committed)','{"sha": "779416763791b001cf1a023e88df17e7a2169521"}');
+INSERT INTO "workflow_events" VALUES(21,1,'2026-12-23 00:44:05.617056','info','code_review','Code Review → READY','null');
+INSERT INTO "workflow_events" VALUES(22,1,'2026-12-23 00:44:05.617057','info','security_review','Security Review → READY','null');
+INSERT INTO "workflow_events" VALUES(23,1,'2026-12-23 00:44:05.691700','info','code_review','Code Review → RUNNING: Launching agent','null');
+INSERT INTO "workflow_events" VALUES(24,1,'2026-12-23 00:44:06.181066','info','code_review','Code Review started: stub in zellij tab ''Code Review'' (cwd C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837\src)','{"harness": "stub", "requestedModel": null}');
+INSERT INTO "workflow_events" VALUES(25,1,'2026-12-23 00:44:06.181068','info','code_review','Code Review → RUNNING: Run #1 (stub)','null');
+INSERT INTO "workflow_events" VALUES(26,1,'2026-12-23 00:44:06.255190','info','security_review','Security Review → RUNNING: Launching agent','null');
+INSERT INTO "workflow_events" VALUES(27,1,'2026-12-23 00:44:06.859505','info','security_review','Security Review started: stub in zellij tab ''Security'' (cwd C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837\src)','{"harness": "stub", "requestedModel": null}');
+INSERT INTO "workflow_events" VALUES(28,1,'2026-12-23 00:44:06.859508','info','security_review','Security Review → RUNNING: Run #1 (stub)','null');
+INSERT INTO "workflow_events" VALUES(29,1,'2026-12-23 00:44:06.898041','info','code_review','Code Review → COMPLETED: 1 finding(s), 1 blocking — changes_required','null');
+INSERT INTO "workflow_events" VALUES(30,1,'2026-12-23 00:44:08.767484','info','security_review','Security Review → COMPLETED: 1 finding(s), 1 blocking — changes_required','null');
+INSERT INTO "workflow_events" VALUES(31,1,'2026-12-23 00:44:08.767486','info','consolidate','Consolidate Findings → READY','null');
+INSERT INTO "workflow_events" VALUES(32,1,'2026-12-23 00:44:08.767487','info','consolidate','Consolidate Findings → RUNNING','null');
+INSERT INTO "workflow_events" VALUES(33,1,'2026-12-23 00:44:08.772286','info','consolidate','Consolidate Findings → COMPLETED: Iteration 1: 2 blocking finding(s) → Implementer fixes','null');
+INSERT INTO "workflow_events" VALUES(34,1,'2026-12-23 00:44:08.772288','info','implementer','Implementer → READY: Fix 2 finding(s) from iteration 1','null');
+INSERT INTO "workflow_events" VALUES(35,1,'2026-12-23 00:44:10.241589','info','implementer','Implementer → RUNNING: Launching agent','null');
+INSERT INTO "workflow_events" VALUES(36,1,'2026-12-23 00:44:10.771997','info','implementer','Implementer started: stub in zellij tab ''Implementer'' (cwd C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837\src)','{"harness": "stub", "requestedModel": null}');
+INSERT INTO "workflow_events" VALUES(37,1,'2026-12-23 00:44:10.772000','info','implementer','Implementer → RUNNING: Run #2 (stub)','null');
+INSERT INTO "workflow_events" VALUES(38,1,'2026-12-23 00:44:11.398034','info','implementer','Implementer → COMPLETED: Stub implementation: appended to STUB_NOTES.md','null');
+INSERT INTO "workflow_events" VALUES(39,1,'2026-12-23 00:44:11.398036','info','implementer','Checkpoint SHA f5a634c909 (committed)','{"sha": "f5a634c9091831d2ef8da33045d35460dc3265ee"}');
+INSERT INTO "workflow_events" VALUES(40,1,'2026-12-23 00:44:11.398037','info','code_review','Code Review → READY','null');
+INSERT INTO "workflow_events" VALUES(41,1,'2026-12-23 00:44:11.398037','info','security_review','Security Review → READY','null');
+INSERT INTO "workflow_events" VALUES(42,1,'2026-12-23 00:44:11.398038','info','consolidate','Consolidate Findings → PENDING','null');
+INSERT INTO "workflow_events" VALUES(43,1,'2026-12-23 00:44:12.895892','info','code_review','Starting Code Review in a fresh conversation for review round 2','null');
+INSERT INTO "workflow_events" VALUES(44,1,'2026-12-23 00:44:12.896636','info','code_review','Code Review → RUNNING: Launching agent','null');
+INSERT INTO "workflow_events" VALUES(45,1,'2026-12-23 00:44:13.420000','info','code_review','Code Review started: stub in zellij tab ''Code Review'' (cwd C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837\src)','{"harness": "stub", "requestedModel": null}');
+INSERT INTO "workflow_events" VALUES(46,1,'2026-12-23 00:44:13.420003','info','code_review','Code Review → RUNNING: Run #2 (stub)','null');
+INSERT INTO "workflow_events" VALUES(47,1,'2026-12-23 00:44:14.958525','info','security_review','Starting Security in a fresh conversation for review round 2','null');
+INSERT INTO "workflow_events" VALUES(48,1,'2026-12-23 00:44:14.959186','info','security_review','Security Review → RUNNING: Launching agent','null');
+INSERT INTO "workflow_events" VALUES(49,1,'2026-12-23 00:44:15.526532','info','security_review','Security Review started: stub in zellij tab ''Security'' (cwd C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837\src)','{"harness": "stub", "requestedModel": null}');
+INSERT INTO "workflow_events" VALUES(50,1,'2026-12-23 00:44:15.526534','info','security_review','Security Review → RUNNING: Run #2 (stub)','null');
+INSERT INTO "workflow_events" VALUES(51,1,'2026-12-23 00:44:15.562059','info','code_review','Code Review → COMPLETED: 0 finding(s), 0 blocking — approved','null');
+INSERT INTO "workflow_events" VALUES(52,1,'2026-12-23 00:44:17.466727','info','security_review','Security Review → COMPLETED: 0 finding(s), 0 blocking — approved','null');
+INSERT INTO "workflow_events" VALUES(53,1,'2026-12-23 00:44:17.466729','info','consolidate','Consolidate Findings → READY','null');
+INSERT INTO "workflow_events" VALUES(54,1,'2026-12-23 00:44:17.466729','info','consolidate','Consolidate Findings → RUNNING','null');
+INSERT INTO "workflow_events" VALUES(55,1,'2026-12-23 00:44:17.470311','info','consolidate','Consolidate Findings → COMPLETED: Iteration 2: no blocking findings — reviews passed','null');
+INSERT INTO "workflow_events" VALUES(56,1,'2026-12-23 00:44:17.470313','info',NULL,'Code Review passed and Security Review passed','null');
+INSERT INTO "workflow_events" VALUES(57,1,'2026-12-23 00:44:17.470314','info','final_architect','Final Architect Verification → READY','null');
+INSERT INTO "workflow_events" VALUES(58,1,'2026-12-23 00:44:18.988812','info','final_architect','Final Architect Verification → RUNNING: Launching agent','null');
+INSERT INTO "workflow_events" VALUES(59,1,'2026-12-23 00:44:19.514864','info','final_architect','Final Architect Verification started: stub in zellij tab ''Architect'' (cwd C:\Users\dev\AppData\Local\Temp\agentflow-contract-python-wa1d_ffi\worktrees\FLOW-F34837\src)','{"harness": "stub", "requestedModel": null}');
+INSERT INTO "workflow_events" VALUES(60,1,'2026-12-23 00:44:19.514866','info','final_architect','Final Architect Verification → RUNNING: Run #1 (stub)','null');
+INSERT INTO "workflow_events" VALUES(61,1,'2026-12-23 00:44:19.933801','info','final_architect','Final Architect Verification → COMPLETED: Assessment received. Risk LOW','null');
+INSERT INTO "workflow_events" VALUES(62,1,'2026-12-23 00:44:19.933802','info',NULL,'Final assessment received. Risk: LOW','null');
+INSERT INTO "workflow_events" VALUES(63,1,'2026-12-23 00:44:19.936727','info','ready_for_pr','Ready for PR → WAITING_FOR_APPROVAL: Confirm the assessment to mark Ready for PR','null');
+INSERT INTO "workflow_events" VALUES(64,1,'2026-12-23 00:44:20.218834','info','ready_for_pr','Ready for PR → COMPLETED: Ready for PR','null');
+INSERT INTO "workflow_events" VALUES(65,1,'2026-12-23 00:44:20.218836','info',NULL,'Task is READY_FOR_PR','null');
 CREATE TABLE workflow_nodes (
 	id INTEGER NOT NULL, 
 	task_id INTEGER NOT NULL, 
@@ -422,16 +433,19 @@ CREATE TABLE workflow_nodes (
 	PRIMARY KEY (id), 
 	FOREIGN KEY(task_id) REFERENCES tasks (id)
 );
-INSERT INTO "workflow_nodes" VALUES(1,1,'architect','agent','Architect','architect','COMPLETED','manual',0,NULL,'Stub discovery complete',NULL,'{}','2026-10-01 22:50:30.961685');
-INSERT INTO "workflow_nodes" VALUES(2,1,'requirements_gate','approval','Requirements Approval',NULL,'COMPLETED','approval_required',0,NULL,'Requirements approved',NULL,'{}','2026-10-01 22:50:31.145385');
-INSERT INTO "workflow_nodes" VALUES(3,1,'implementer','agent','Implementer','implementer','COMPLETED','automatic',2,'9122eb45e78b1a318d781749fc8ca56906ba4975','Stub implementation: appended to STUB_NOTES.md',NULL,'{}','2026-10-01 22:50:36.916127');
-INSERT INTO "workflow_nodes" VALUES(4,1,'code_review','agent','Code Review','code_reviewer','COMPLETED','automatic',2,'9122eb45e78b1a318d781749fc8ca56906ba4975','0 finding(s), 0 blocking — approved',NULL,'{}','2026-10-01 22:50:41.658461');
-INSERT INTO "workflow_nodes" VALUES(5,1,'security_review','agent','Security Review','security_reviewer','COMPLETED','automatic',2,'9122eb45e78b1a318d781749fc8ca56906ba4975','0 finding(s), 0 blocking — approved',NULL,'{}','2026-10-01 22:50:41.943810');
-INSERT INTO "workflow_nodes" VALUES(6,1,'consolidate','system','Consolidate Findings',NULL,'COMPLETED','automatic',2,NULL,'Iteration 2: no blocking findings — reviews passed',NULL,'{}','2026-10-01 22:50:41.945984');
-INSERT INTO "workflow_nodes" VALUES(7,1,'final_architect','agent','Final Architect Verification','architect','COMPLETED','automatic',2,'9122eb45e78b1a318d781749fc8ca56906ba4975','Assessment received. Risk LOW',NULL,'{}','2026-10-01 22:50:44.578726');
-INSERT INTO "workflow_nodes" VALUES(8,1,'ready_for_pr','terminal','Ready for PR',NULL,'COMPLETED','approval_required',0,NULL,'Ready for PR',NULL,'{}','2026-10-01 22:50:44.799446');
+INSERT INTO "workflow_nodes" VALUES(1,1,'architect','agent','Architect','architect','COMPLETED','manual',0,NULL,'Stub discovery complete',NULL,'{}','2026-12-23 00:44:04.167315');
+INSERT INTO "workflow_nodes" VALUES(2,1,'requirements_gate','approval','Requirements Approval',NULL,'COMPLETED','approval_required',0,NULL,'Requirements approved',NULL,'{}','2026-12-23 00:44:04.307578');
+INSERT INTO "workflow_nodes" VALUES(3,1,'implementer','agent','Implementer','implementer','COMPLETED','automatic',2,'f5a634c9091831d2ef8da33045d35460dc3265ee','Stub implementation: appended to STUB_NOTES.md',NULL,'{}','2026-12-23 00:44:11.398312');
+INSERT INTO "workflow_nodes" VALUES(4,1,'code_review','agent','Code Review','code_reviewer','COMPLETED','automatic',2,'f5a634c9091831d2ef8da33045d35460dc3265ee','0 finding(s), 0 blocking — approved',NULL,'{}','2026-12-23 00:44:15.562174');
+INSERT INTO "workflow_nodes" VALUES(5,1,'security_review','agent','Security Review','security_reviewer','COMPLETED','automatic',2,'f5a634c9091831d2ef8da33045d35460dc3265ee','0 finding(s), 0 blocking — approved',NULL,'{}','2026-12-23 00:44:17.466982');
+INSERT INTO "workflow_nodes" VALUES(6,1,'consolidate','system','Consolidate Findings',NULL,'COMPLETED','automatic',2,NULL,'Iteration 2: no blocking findings — reviews passed',NULL,'{}','2026-12-23 00:44:17.470812');
+INSERT INTO "workflow_nodes" VALUES(7,1,'final_architect','agent','Final Architect Verification','architect','COMPLETED','automatic',2,'f5a634c9091831d2ef8da33045d35460dc3265ee','Assessment received. Risk LOW',NULL,'{}','2026-12-23 00:44:19.933984');
+INSERT INTO "workflow_nodes" VALUES(8,1,'ready_for_pr','terminal','Ready for PR',NULL,'COMPLETED','approval_required',0,NULL,'Ready for PR',NULL,'{}','2026-12-23 00:44:20.219024');
 CREATE INDEX ix_deleted_run_spend_charged_at ON deleted_run_spend (charged_at);
+CREATE UNIQUE INDEX ix_projects_slug ON projects (slug);
 CREATE UNIQUE INDEX ix_tasks_jira_key ON tasks (jira_key);
+CREATE INDEX ix_tasks_project_id ON tasks (project_id);
+CREATE INDEX ix_autopilot_tasks_ticket_key ON autopilot_tasks (ticket_key);
 CREATE INDEX ix_workflow_nodes_task_id ON workflow_nodes (task_id);
 CREATE INDEX ix_agent_sessions_task_id ON agent_sessions (task_id);
 CREATE INDEX ix_review_findings_task_id ON review_findings (task_id);
@@ -444,7 +458,4 @@ CREATE INDEX ix_node_runs_task_id ON node_runs (task_id);
 CREATE INDEX ix_node_runs_node_id ON node_runs (node_id);
 CREATE INDEX ix_implementation_work_items_task_id ON implementation_work_items (task_id);
 CREATE INDEX ix_agent_access_task_id ON agent_access (task_id);
-CREATE UNIQUE INDEX ix_projects_slug ON projects (slug);
-CREATE INDEX ix_tasks_project_id ON tasks (project_id);
-CREATE INDEX ix_autopilot_tasks_ticket_key ON autopilot_tasks (ticket_key);
 COMMIT;

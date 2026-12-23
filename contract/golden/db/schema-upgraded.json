@@ -358,6 +358,13 @@
         "notnull": false,
         "default": null,
         "pk": 0
+      },
+      {
+        "name": "reporter_question",
+        "type": "JSON",
+        "notnull": false,
+        "default": null,
+        "pk": 0
       }
     ],
     "indexes": {
@@ -440,6 +447,13 @@
         "type": "DATETIME",
         "notnull": true,
         "default": null,
+        "pk": 0
+      },
+      {
+        "name": "other_reporter",
+        "type": "BOOLEAN",
+        "notnull": true,
+        "default": "0",
         "pk": 0
       }
     ],

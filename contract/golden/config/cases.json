@@ -77,6 +77,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -553,6 +554,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -837,6 +839,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -1077,6 +1080,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -1317,6 +1321,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -1564,6 +1569,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -1816,6 +1822,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -2061,6 +2068,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -2337,6 +2345,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -2576,6 +2585,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -2814,6 +2824,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -3095,6 +3106,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -3332,6 +3344,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": false,
+          "askReporter": false,
           "statuses": [
             "To Do"
           ],
@@ -3493,6 +3506,7 @@
       "jira": {
         "autopilot": {
           "draftPullRequests": true,
+          "askReporter": true,
           "statuses": [
             "To Do",
             "Ready"
@@ -3596,6 +3610,7 @@
         "autopilot": {
           "enabled": false,
           "draftPullRequests": true,
+          "askReporter": true,
           "statuses": [
             "To Do",
             "Ready"

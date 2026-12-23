@@ -355,6 +355,8 @@ row! {
         linked: Json,
         created_at: DbTime,
         updated_at: DbTime,
+        /// Someone other than the user reported it, so questions may go to them.
+        other_reporter: bool,
     }
 }
 
@@ -372,5 +374,7 @@ row! {
         approved_sha: Option<String>,
         /// When its PR was first seen marked ready for review.
         pr_ready_at: Option<DbTime>,
+        /// The Jira comment with the Architect's questions; null until there is one.
+        reporter_question: Json,
     }
 }

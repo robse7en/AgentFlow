@@ -1,15 +1,17 @@
 //! Jira autopilot: starts tasks for the tickets `automation` finds and gives the approvals a person
-//! normally gives: the requirements when the Architect has no open questions, and, only with
+//! normally gives: the requirements, once the Architect has no open questions, and, only with
 //! `draftPullRequests` on, the final one. Rust only, and only the desktop app starts the loop.
 //!
 //! Creating its tasks and briefing their agents is in `autopilot_tickets`; the final approval and
-//! the draft pull request are in `autopilot_pr`.
+//! the draft pull request are in `autopilot_pr`; the Architect's questions are in
+//! `autopilot_questions`.
 //!
 //! What it may touch is decided by the `autopilot_tasks` marker written with the task: a task a
 //! person created never has one. Its agents run without connected services for the task's whole life.
 use super::agents::discovery;
 use super::approvals::{ApprovalRequest, Approver};
 use super::automation::{jql_list, skip_label};
+use super::autopilot_questions::{MAX_ASKED, left_open, waits_for_reporter};
 use super::launch::{CAPACITY_MESSAGE, RunNodeRequest};
 use super::snapshot::workspace;
 use super::states::{NodeKind, NodeState, TaskStatus};
@@ -23,7 +25,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Autopilot tasks working at once; one that waits for a person's approval does not count.
+/// Autopilot tasks working at once; one that waits for a person's approval or answer does not count.
 pub const MAX_RUNNING: usize = 2;
 const TICK: Duration = Duration::from_secs(10);
 const SEARCH_EVERY: Duration = Duration::from_secs(120);
@@ -60,8 +62,9 @@ fn has_ticket(state: &TaskState) -> bool {
 
 const GATES: [&str; 2] = [spec::REQUIREMENTS_GATE, spec::READY_FOR_PR];
 
-fn waits_for_approval(state: &TaskState) -> bool {
-    state.nodes.iter().any(|n| n.state == NodeState::WaitingForApproval.as_str())
+fn waits_for_person(state: &TaskState) -> bool {
+    let waiting = [NodeState::WaitingForApproval.as_str(), NodeState::WaitingForUser.as_str()];
+    state.nodes.iter().any(|n| waiting.contains(&n.state.as_str()))
 }
 
 /// The stage autopilot should start: the Architect of a new or sent-back task, or any stage that
@@ -120,7 +123,9 @@ impl Engine {
             return;
         }
         let looked = if search { Some(self.autopilot_look_at_jira().await) } else { None };
-        let moved = self.autopilot_advance().await;
+        // Questions first, so an Architect sent back starts in the same round.
+        let settled = self.settle_questions(search).await;
+        let moved = self.autopilot_advance().await.and(settled);
         let problem = match (looked, moved) {
             (Some(Err(error)), _) | (_, Err(error)) => Some(error.to_string()),
             // Jira was not asked this time, so what it last said still stands.
@@ -156,7 +161,7 @@ impl Engine {
     }
 
     /// The tasks autopilot still looks after, with their markers, oldest first.
-    fn autopilot_tasks(&self) -> Result<Vec<(TaskState, AutopilotTaskRow)>, WorkflowError> {
+    pub(super) fn autopilot_tasks(&self) -> Result<Vec<(TaskState, AutopilotTaskRow)>, WorkflowError> {
         self.db.session(|tx| {
             let markers: Vec<AutopilotTaskRow> = table::select(tx, "WHERE released_at IS NULL ORDER BY task_id", [])?;
             let mut tasks = Vec::new();
@@ -176,7 +181,7 @@ impl Engine {
         let mut working = 0;
         for (state, _) in self.autopilot_tasks()? {
             let open = matches!(state.status(), Some(TaskStatus::Active | TaskStatus::NeedsHumanReview));
-            if open && (!waits_for_approval(&state) || self.autopilot_gate(&state)?.is_some()) {
+            if open && (!waits_for_person(&state) || self.autopilot_gate(&state)?.is_some()) {
                 working += 1;
             }
         }
@@ -356,18 +361,46 @@ impl Engine {
         let Some(marker) = self.autopilot_task(task.id)? else { return Ok(None) };
         let active = marker.released_at.is_none();
         let mut handles: Vec<String> = Vec::new();
-        if active && self.autopilot_running() && self.config().jira.autopilot.enabled {
+        let mut open_questions = Vec::new();
+        let mut asked_reporter = false;
+        // The task list asks this for every task; a finished one has nothing left to handle.
+        if [TaskStatus::Active.as_str(), TaskStatus::ReadyForPr.as_str()].contains(&task.status.as_str()) {
             let state = self.db.session(|tx| TaskState::load(tx, &task.jira_key))?;
-            handles.extend(self.autopilot_gate(&state)?.map(String::from));
-            if self.needs_draft_pr(&state, &marker) {
-                handles.push(spec::READY_FOR_PR.into());
+            open_questions = left_open(&state).map_or(Vec::new(), |(_, questions)| questions);
+            if active && self.autopilot_running() && self.config().jira.autopilot.enabled {
+                asked_reporter = waits_for_reporter(&state, &marker);
+                handles = self.autopilot_handles(&state, &marker, asked_reporter, !open_questions.is_empty())?;
             }
-            handles.extend(startable(&state).map(String::from));
+        }
+        if asked_reporter {
+            open_questions.truncate(MAX_ASKED);
         }
         let draft = task.status == TaskStatus::PrCreated.as_str()
             && marker.approved_sha.is_some()
             && marker.pr_ready_at.is_none();
-        Ok(Some(json!({"ticketKey": marker.ticket_key, "active": active, "handles": handles, "draftPr": draft})))
+        Ok(Some(json!({"ticketKey": marker.ticket_key, "active": active, "handles": handles, "draftPr": draft,
+                       "askedReporter": asked_reporter, "openQuestions": open_questions})))
+    }
+
+    /// The nodes autopilot is about to approve, start or finish itself.
+    fn autopilot_handles(
+        &self,
+        state: &TaskState,
+        marker: &AutopilotTaskRow,
+        asked_reporter: bool,
+        has_questions: bool,
+    ) -> Result<Vec<String>, WorkflowError> {
+        let mut handles: Vec<String> = self.autopilot_gate(state)?.map(String::from).into_iter().collect();
+        // A question Jira refuses to take must not wait unseen.
+        let failing = self.autopilot_problem.lock().unwrap_or_else(|p| p.into_inner()).is_some();
+        if has_questions && (asked_reporter || !failing) {
+            handles.push(spec::REQUIREMENTS_GATE.into());
+        }
+        if self.needs_draft_pr(state, marker) {
+            handles.push(spec::READY_FOR_PR.into());
+        }
+        handles.extend(startable(state).map(String::from));
+        Ok(handles)
     }
 
     /// Autopilot's state for the Settings page.
@@ -391,6 +424,7 @@ impl Engine {
         Ok(json!({
             "enabled": self.config().jira.autopilot.enabled,
             "draftPullRequests": self.config().jira.autopilot.draft_pull_requests,
+            "askReporter": self.config().jira.autopilot.ask_reporter,
             "draftsProblem": self.autopilot_drafts_refusal(),
             "running": self.autopilot_running(),
             "limit": MAX_RUNNING,

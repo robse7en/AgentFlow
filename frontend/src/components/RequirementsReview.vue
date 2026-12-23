@@ -115,6 +115,11 @@ const requestChanges = () => act(async () => {
         </li>
       </ul>
     </details>
+    <template v-if="awaitingApproval && task.autopilot?.openQuestions.length">
+      <h4>The Architect's open questions</h4>
+      <p class="muted small">Answer them with <b>Request changes</b>.</p>
+      <ol class="small"><li v-for="question in task.autopilot.openQuestions" :key="question">{{ question }}</li></ol>
+    </template>
     <template v-if="openQuestions.length">
       <h4>Outstanding questions</h4>
       <ul class="small"><li v-for="q in openQuestions" :key="q.uid">{{ q.message }}</li></ul>

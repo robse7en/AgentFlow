@@ -46,6 +46,19 @@ class Database:
         self._upgrade_review_findings_end_line()
         self._upgrade_review_findings_evidence()
         self._upgrade_autopilot_tasks_pr()
+        self._upgrade_autopilot_questions()
+
+    def _upgrade_autopilot_questions(self) -> None:
+        """Add what Jira autopilot needs to ask a ticket's reporter to existing local databases."""
+        with self.engine.begin() as connection:
+            tickets = {column["name"] for column in inspect(connection).get_columns("autopilot_tickets")}
+            if "other_reporter" not in tickets:
+                connection.exec_driver_sql(
+                    "ALTER TABLE autopilot_tickets ADD COLUMN other_reporter BOOLEAN NOT NULL DEFAULT 0"
+                )
+            tasks = {column["name"] for column in inspect(connection).get_columns("autopilot_tasks")}
+            if "reporter_question" not in tasks:
+                connection.exec_driver_sql("ALTER TABLE autopilot_tasks ADD COLUMN reporter_question JSON")
 
     def _upgrade_autopilot_tasks_pr(self) -> None:
         """Add what Jira autopilot needs for its draft pull requests to existing local databases."""

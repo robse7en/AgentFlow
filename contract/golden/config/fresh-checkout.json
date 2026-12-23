@@ -73,6 +73,7 @@
     "autopilot": {
       "enabled": false,
       "draftPullRequests": false,
+      "askReporter": false,
       "statuses": [
         "To Do"
       ],

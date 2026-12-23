@@ -24,6 +24,9 @@ CREATE TABLE autopilot_tasks (uid VARCHAR(36) NOT NULL PRIMARY KEY, task_id INTE
   ticket_key VARCHAR(64) NOT NULL, released_at DATETIME,
   FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE);
 CREATE INDEX ix_autopilot_tasks_ticket_key ON autopilot_tasks (ticket_key);
+CREATE TABLE autopilot_tickets (ticket_key VARCHAR(64) NOT NULL PRIMARY KEY, state VARCHAR(16) NOT NULL, problem TEXT,
+  targets JSON NOT NULL, linked JSON, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
+INSERT INTO autopilot_tickets VALUES ('OLD-1', 'STARTED', NULL, '[]', 'null', '2025-01-01 00:00:00.000000', '2025-01-01 00:00:00.000000');
 INSERT INTO tasks VALUES (1, 'OLD-1', '/r', '/r', NULL, 'main', 'agent/OLD-1', '/w', 'agentflow-OLD-1', '/t', NULL,
   'ACTIVE', NULL, 1, 5, NULL, '{}', '2025-01-01 00:00:00.000000', '2025-01-01 00:00:00.000000');
 INSERT INTO agent_questions VALUES (1, 1, NULL, 'architect', 'Old question?', 0, '2025-01-01 00:00:00.000000', NULL);

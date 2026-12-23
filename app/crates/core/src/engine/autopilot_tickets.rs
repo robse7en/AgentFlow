@@ -22,7 +22,7 @@ const STOPPED: &str = "STOPPED";
 impl Engine {
     // ------------------------------------------------------------------------------ intake
 
-    fn autopilot_ticket(&self, ticket: &str) -> Result<Option<AutopilotTicketRow>, WorkflowError> {
+    pub(super) fn autopilot_ticket(&self, ticket: &str) -> Result<Option<AutopilotTicketRow>, WorkflowError> {
         Ok(self.db.session(|tx| table::select_one(tx, "WHERE ticket_key = ?1", [ticket]))?)
     }
 
@@ -87,6 +87,7 @@ impl Engine {
             linked: Json(Value::Null),
             created_at: now,
             updated_at: now,
+            other_reporter: self.reported_by_someone_else(&ticket.key).await,
         };
         // Before the slow part: a crash or failure must not start the same ticket every round.
         self.db.session(|tx| table::insert(tx, &mut row))?;
@@ -257,10 +258,7 @@ impl Engine {
         if node_key != spec::ARCHITECT {
             return Ok(text);
         }
-        text += "- Do not ask about requirements with a question command; use that only when the repository or your \
-                 tools do not work. Decide what the ticket and code let you decide and record it as an assumption. Put \
-                 what only a person can answer in `openQuestions` when you complete. With no open questions your plan \
-                 is implemented without anyone reviewing it first, so never leave one out.\n";
+        text += &self.question_briefing(ticket)?;
         if state.key() != ticket {
             return Ok(text);
         }

@@ -145,8 +145,8 @@ UI or to any harness.
 
 ### Jira autopilot (desktop app only)
 
-Autopilot starts tasks for the bugs assigned to you in the current sprint and approves their requirements when the
-Architect has no open questions. Final approval is yours, and you open the pull request, unless you also turn on
+Autopilot starts tasks for the bugs assigned to you in the current sprint. They have no requirements approval: the
+Architect asks when something is unclear, and the work continues once that is answered. Final approval is yours, and you open the pull request, unless you also turn on
 [draft pull requests](#draft-pull-requests). It is off until you turn it on in **Settings → Jira autopilot**, and it
 only works while the desktop app is open.
 
@@ -156,11 +156,13 @@ base branch it would use. It creates no task and changes nothing in Jira.
 What autopilot does:
 
 - It looks at Jira every two minutes and starts tickets in the sprint's order, up to two tasks at a time. A task that
-  waits for your approval does not count; one that failed does, until you deal with it.
+  waits for an approval or an answer does not count; one that failed does, until you deal with it.
 - It starts each ticket once. If the task could not be created, or you deleted it, the ticket stays listed in Settings
   with **Allow again**. A ticket you already made a task for is left alone, and so are that task's approvals.
-- If the Architect has open questions, the task waits at the requirements approval like any other. **Request changes**
-  with your answers sends it back to the Architect, and autopilot carries on from there.
+- The Architect asks you its questions in AgentFlow, like any agent, and waits for your answers. If it finishes with
+  questions still open, autopilot sends it back to ask them, or posts them on Jira
+  ([Questions for the reporter](#questions-for-the-reporter)). After `workflow.maxRequirementsRevisions` rounds with
+  questions still open, the task is handed back to you at the requirements approval.
 - If the rule lists more repositories and the Architect says the ticket needs them, each gets a linked task named after
   the ticket and the project (`ABC-123-SHARED-API`), once the first task's requirements are approved. A task you
   took over gets none.
@@ -168,9 +170,24 @@ What autopilot does:
   **Take over from autopilot** in the task's menu does the same. Turning autopilot off stops all of the above; agents
   already running finish their stage.
 
+#### Questions for the reporter
+
+With **Ask the reporter on Jira** on in **Settings → Jira autopilot** (off by default), questions only the ticket's
+reporter can answer go to them on Jira:
+
+- AgentFlow posts them as one comment on the ticket. It is posted in your name and says that AgentFlow wrote it. The
+  questions are written by an agent and nobody checks them first.
+- The task waits without a running agent and makes room for another one. Autopilot looks for a reply every two minutes.
+- Only replies from the reporter and from you count, once they have been left alone for three minutes. All of them go to
+  the Architect, which updates its plan and may ask again.
+- Nothing is posted on a ticket you reported yourself, or when Jira can't say who reported it. Those questions come to
+  you in AgentFlow. AgentFlow checks who reported a ticket when it starts it.
+- If the comment is deleted on Jira, the task is handed back to you. Nothing reminds the reporter.
+- It needs Jira Cloud and an account that may comment on the ticket.
+
 #### Draft pull requests
 
-A second switch in **Settings → Jira autopilot**, off by default, lets autopilot finish the task: it gives the final
+Another switch in **Settings → Jira autopilot**, off by default, lets autopilot finish the task: it gives the final
 approval, pushes the branch and opens a **draft** pull request into the task's base branch. Nobody looks at the change
 before that, so your review of the draft is the first one.
 
@@ -216,6 +233,7 @@ It looks for tickets assigned to you in an open sprint. The rest is set in `conf
 ```json
 "autopilot": {
   "enabled": false,
+  "askReporter": false,
   "draftPullRequests": false,
   "statuses": ["To Do"],
   "issueTypes": ["Bug"],
@@ -239,8 +257,8 @@ It looks for tickets assigned to you in an open sprint. The rest is set in `conf
 - **Anything unclear** is not started. **Check now** says what is missing.
 
 Epic names come from Jira Cloud's parent field, so on Server/Data Center rules don't match. AgentFlow 1.2.8 and
-earlier refuse a `config.json` that contains `autopilot`, and 1.2.9 refuses `draftPullRequests` in it: remove it before
-going back to one.
+earlier refuse a `config.json` that contains `autopilot`, 1.2.9 refuses `draftPullRequests` in it, and 1.2.10
+and earlier refuse `askReporter`: remove it before going back to one.
 
 ### Where the token is kept
 

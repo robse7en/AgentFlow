@@ -291,7 +291,8 @@ export interface TaskSummary {
         questions: number; action: string }[];
     totalUsage?: UsageSummary | null;
     /** Only on a task autopilot created. `active`: it still gives the approvals. */
-    autopilot?: { ticketKey: string; active: boolean };
+    /** `askedReporter`: `openQuestions` are on the Jira ticket, and the task waits for the reply. */
+    autopilot?: { ticketKey: string; active: boolean; askedReporter: boolean; openQuestions: string[] };
   jiraKey: string
   jiraTitle: string | null
   status: TaskStatus
@@ -565,6 +566,7 @@ export interface AutopilotTarget {
 export interface AutopilotStatus {
   enabled: boolean
   draftPullRequests: boolean
+  askReporter: boolean
   /** Why no draft can be opened now, whether or not they are switched on. */
   draftsProblem: string | null
   running: boolean

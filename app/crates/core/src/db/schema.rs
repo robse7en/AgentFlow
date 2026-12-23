@@ -17,6 +17,7 @@ pub const TABLES: &[(&str, &[&str])] = &[
 	linked JSON,
 	created_at DATETIME NOT NULL,
 	updated_at DATETIME NOT NULL,
+	other_reporter BOOLEAN NOT NULL,
 	PRIMARY KEY (ticket_key)
 )"#,
         ],
@@ -159,6 +160,7 @@ pub const TABLES: &[(&str, &[&str])] = &[
 	ticket_digest VARCHAR(64),
 	approved_sha VARCHAR(64),
 	pr_ready_at DATETIME,
+	reporter_question JSON,
 	PRIMARY KEY (uid),
 	UNIQUE (task_id),
 	FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE

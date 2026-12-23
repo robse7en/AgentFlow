@@ -67,6 +67,8 @@ class AutopilotTicket(Base):
     linked: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    # Someone other than the user reported it, so questions may go to them.
+    other_reporter: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class AutopilotTask(Base):
@@ -85,6 +87,8 @@ class AutopilotTask(Base):
     approved_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # When its PR was first seen marked ready for review.
     pr_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The Jira comment with the Architect's questions; None until there is one.
+    reporter_question: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class DeletedRunSpend(Base):

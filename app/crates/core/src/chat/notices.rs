@@ -49,6 +49,11 @@ pub fn notices(snapshot: &Value, notify: &[String], include_text: bool) -> Index
         let summary = "Autopilot opened a draft PR. Review it, then mark it ready for review on GitHub.";
         found.insert(key.clone(), Notice { key, summary: summary.into(), ..Default::default() });
     }
+    if snapshot["autopilot"]["askedReporter"] == true && notify.iter().any(|s| s == "WAITING_FOR_USER") {
+        let key = "autopilot:asked-reporter".to_string();
+        let summary = "Autopilot asked the reporter a question on the Jira ticket and continues when it is answered.";
+        found.insert(key.clone(), Notice { key, summary: summary.into(), ..Default::default() });
+    }
     for item in snapshot["attention"].as_array().into_iter().flatten() {
         let state = item["state"].as_str().unwrap_or("");
         let node = item["nodeKey"].as_str().unwrap_or("");

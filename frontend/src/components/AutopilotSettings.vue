@@ -21,7 +21,7 @@ const run = async (work: () => Promise<AutopilotStatus>): Promise<void> => {
     } finally { busy.value = false; }
 };
 
-const flip = (event: Event, setting: 'enabled' | 'draftPullRequests'): Promise<void> => {
+const flip = (event: Event, setting: 'enabled' | 'draftPullRequests' | 'askReporter'): Promise<void> => {
     const box = event.target as HTMLInputElement;
     const wanted = box.checked;
     // The box shows the saved state until the change is saved.
@@ -42,11 +42,16 @@ onMounted(() => run(api.autopilotStatus));
     <div v-if="store.config?.jira.enabled" class="panel">
         <h3>Jira autopilot</h3>
         <p class="small muted">While the desktop app is open, autopilot starts tasks for the matching bugs in your
-            current sprint<template v-if="status">, up to {{ status.limit }} at a time</template>. It approves the
-            requirements itself when the Architect has no open questions; otherwise the task waits for you. Its agents
-            have no Jira, Confluence or other connected services.</p>
+            current sprint<template v-if="status">, up to {{ status.limit }} at a time</template>. Nobody
+            reviews the requirements: the Architect asks you in AgentFlow when something is unclear, then the work
+            continues. Its agents have no Jira, Confluence or other connected services.</p>
         <label class="choice"><input type="checkbox" :checked="status?.enabled" :disabled="busy || !status"
             @change="flip($event, 'enabled')" /> Start matching tickets automatically</label>
+        <label class="choice"><input type="checkbox" :checked="status?.askReporter" :disabled="busy || !status"
+            @change="flip($event, 'askReporter')" /> Ask the reporter on Jira</label>
+        <p class="small muted">With this on, questions only the reporter can answer are posted on their ticket as one
+            comment, in your name. The task waits, and continues when the reporter or you reply. Nothing is posted on
+            tickets you reported yourself. With it off, every question comes to you.</p>
         <label class="choice"><input type="checkbox" :checked="status?.draftPullRequests" :disabled="busy || !status"
             @change="flip($event, 'draftPullRequests')" /> Give the final approval too, and open a draft pull request</label>
         <p class="small muted">With this on, autopilot pushes the branch and opens the draft without asking you. It stops

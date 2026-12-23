@@ -626,8 +626,8 @@ async fn test_a_ticket_with_two_pull_requests_moves_when_both_are_ready() {
 async fn test_a_linked_task_still_to_come_holds_the_ticket_and_a_cancelled_one_does_not() {
     let target = json!([{"project": "Shared API"}]);
     let waiting = format!(
-        "INSERT INTO autopilot_tickets (ticket_key, state, targets, linked, created_at, updated_at) \
-         SELECT 'TEST-1', 'STARTED', '[]', '{target}', created_at, updated_at FROM tasks"
+        "INSERT INTO autopilot_tickets (ticket_key, state, targets, linked, created_at, updated_at, other_reporter) \
+         SELECT 'TEST-1', 'STARTED', '[]', '{target}', created_at, updated_at, 0 FROM tasks"
     );
     let rig = rig().await;
     rig.sql(&waiting);

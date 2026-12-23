@@ -36,6 +36,7 @@ import WorktreeSetup from '@/components/WorktreeSetup.vue';
 import { DRIFT_DISCARDED_NOTICE, useWorktreeDrift } from '@/drift';
 import { useOverlayLayer } from '@/overlayStack';
 import { hasUsage, usageHeadline, useUsdToNzdRate } from '@/usage';
+import { skipsRequirements } from '@/workflow/graph';
 import { leftoverWorktree, phaseLabel, shortPath, statusTone } from '@/taskPresentation';
 import { projectColor } from '@/projects';
 import type { QuestionDto } from '@/api/types';
@@ -460,7 +461,7 @@ watch(task, (current, previous) => {
     if (!current || !previous || current.jiraKey !== previous.jiraKey) return;
     const gate = current.nodes.find((node) => node.key === 'requirements_gate');
     const previousGate = previous.nodes.find((node) => node.key === 'requirements_gate');
-    if (gate?.state === 'WAITING_FOR_APPROVAL' && previousGate?.state !== 'WAITING_FOR_APPROVAL') {
+    if (gate?.state === 'WAITING_FOR_APPROVAL' && previousGate?.state !== 'WAITING_FOR_APPROVAL' && !skipsRequirements(current)) {
         selected.value = 'requirements_gate';
         tab.value = 'requirements';
     }
@@ -547,6 +548,11 @@ watch(() => route.query.node, (key) => {
     <WorktreeSetup v-if="task.worktreeSetup?.length" :key="task.jiraKey" :task="task" />
     <div v-if="task.statusMessage" class="alert" :class="statusMessageTone">
       {{ task.statusMessage }}
+    </div>
+    <div v-if="task.autopilot?.askedReporter" class="alert">
+      Autopilot asked these on {{ task.autopilot.ticketKey }} and continues when the reporter answers. You can also
+      reply there yourself.
+      <ol><li v-for="question in task.autopilot.openQuestions" :key="question">{{ question }}</li></ol>
     </div>
     <Modal v-if="confirmingCancel" title="Cancel this task?" narrow @close="confirmingCancel = false">
       <p v-if="agentsWorking" class="muted">Stop all agent tabs and cancel this task? Your branch, files and artifacts will be preserved.</p>

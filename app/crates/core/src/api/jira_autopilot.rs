@@ -15,14 +15,15 @@ use super::{ApiError, ApiResult, App, Body422};
 pub struct Switch {
     enabled: Option<bool>,
     draft_pull_requests: Option<bool>,
+    ask_reporter: Option<bool>,
 }
 
 pub async fn status(State(app): State<Arc<App>>) -> ApiResult {
     Ok(Json(app.engine.autopilot_status()?))
 }
 
-/// Switch autopilot, or its draft pull requests, on or off; it applies at once. Switching autopilot on
-/// is refused while any stage's agent could reach Jira or GitHub.
+/// Switch autopilot, its draft pull requests or its questions on Jira on or off; it applies at once.
+/// Switching autopilot on is refused while any stage's agent could reach Jira or GitHub.
 pub async fn switch(State(app): State<Arc<App>>, Body422(body): Body422<Switch>) -> ApiResult {
     let _settings = app.settings.lock().await;
     if let Some(refusal) = app.engine.autopilot_refusal().filter(|_| body.enabled == Some(true)) {
@@ -41,12 +42,16 @@ pub async fn switch(State(app): State<Arc<App>>, Body422(body): Body422<Switch>)
     if let Some(drafts) = body.draft_pull_requests {
         autopilot.insert("draftPullRequests".into(), Value::Bool(drafts));
     }
+    if let Some(ask) = body.ask_reporter {
+        autopilot.insert("askReporter".into(), Value::Bool(ask));
+    }
     validated(&raw, 400, None)?;
     write_config(&app.config_file, &raw)?;
     update_config(&app, |config| {
         let autopilot = &mut config.jira.autopilot;
         autopilot.enabled = body.enabled.unwrap_or(autopilot.enabled);
         autopilot.draft_pull_requests = body.draft_pull_requests.unwrap_or(autopilot.draft_pull_requests);
+        autopilot.ask_reporter = body.ask_reporter.unwrap_or(autopilot.ask_reporter);
     });
     Ok(Json(app.engine.autopilot_status()?))
 }

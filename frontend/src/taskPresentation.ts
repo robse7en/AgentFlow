@@ -68,7 +68,8 @@ const NODE_STATE_WORDS: Partial<Record<string, string>> = {
 }
 
 /** The task's status in words: the current stage while active, else the status label. */
-export function phaseLabel(task: Pick<TaskSummary, 'status' | 'phase'>): string {
+export function phaseLabel(task: Pick<TaskSummary, 'status' | 'phase' | 'autopilot'>): string {
+  if (task.autopilot?.askedReporter) return 'Waiting for the reporter on Jira'
   if (task.status !== 'ACTIVE') return STATUS_LABELS[task.status]
   const [stage, state] = task.phase.split(':').map((part) => part.trim())
   const words = state ? NODE_STATE_WORDS[state] : undefined

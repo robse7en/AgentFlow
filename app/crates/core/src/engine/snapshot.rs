@@ -509,7 +509,13 @@ impl Engine {
         let mut add = |key: &str, value: Value| {
             snapshot.insert(key.into(), value);
         };
-        add("attention", Value::Array(rules::attention_items(task, &nodes, &runs, &questions)));
+        // Rust only, and only for a task autopilot created (Python has no such key).
+        let autopilot = self.autopilot_snapshot(task)?;
+        let attention = rules::attention_items(task, &nodes, &runs, &questions);
+        add("attention", Value::Array(left_to_people(attention, autopilot.as_ref())));
+        if let Some(autopilot) = autopilot {
+            add("autopilot", autopilot);
+        }
         add("budget", rules::budget_status(&spending, Some(task), &config.workflow.cost_controls));
         add("worktreeExists", worktree_exists);
         add("workerWorktreeCount", worker_count);
@@ -517,10 +523,6 @@ impl Engine {
         add("additionalContext", json!(task.additional_context));
         add("taskDir", json!(task.task_dir));
         add("harnessCwd", json!(py_str(&harness_cwd(task))));
-        // Rust only, and only for a task autopilot created (Python has no such key).
-        if let Some(autopilot) = self.autopilot_snapshot(task)? {
-            add("autopilot", autopilot);
-        }
         // Rust only, and only for a repository with setup configured (Python has no such key).
         if let Some(statuses) = self.setup_statuses(task) {
             add("worktreeSetup", json!(statuses));
@@ -639,7 +641,11 @@ impl Engine {
                 table::select::<ImplementationWorkItemRow>(tx, "", [])?,
             ))
         })?;
-        let autopilot = self.db.session(|tx| table::select::<AutopilotTaskRow>(tx, "", []))?;
+        let markers = self.db.session(|tx| table::select::<AutopilotTaskRow>(tx, "", []))?;
+        let mut autopilot: HashMap<i64, Value> = HashMap::new();
+        for task in tasks.iter().filter(|task| markers.iter().any(|marker| marker.task_id == task.id)) {
+            autopilot.extend(self.autopilot_snapshot(task)?.map(|snapshot| (task.id, snapshot)));
+        }
         for task in &tasks {
             if task.jira_title.is_none() {
                 self.queue_jira_title(&task.jira_key);
@@ -656,14 +662,12 @@ impl Engine {
                 let task_items: Vec<&ImplementationWorkItemRow> =
                     items.iter().filter(|i| i.task_id == task.id).collect();
                 let mut summary = task_summary(task, &task_nodes);
-                summary.insert(
-                    "attention".into(),
-                    Value::Array(rules::attention_items(task, &task_nodes, &task_runs, &task_questions)),
-                );
+                let attention = rules::attention_items(task, &task_nodes, &task_runs, &task_questions);
+                let autopilot = autopilot.get(&task.id);
+                summary.insert("attention".into(), Value::Array(left_to_people(attention, autopilot)));
                 summary.insert("totalUsage".into(), rules::usage_summary(&task_runs, &evidence).unwrap_or(Value::Null));
-                if let Some(marker) = autopilot.iter().find(|marker| marker.task_id == task.id) {
-                    let active = marker.released_at.is_none();
-                    summary.insert("autopilot".into(), json!({"ticketKey": marker.ticket_key, "active": active}));
+                if let Some(autopilot) = autopilot {
+                    summary.insert("autopilot".into(), autopilot.clone());
                 }
                 let (exists, workers) = worktree_state(task, &task_items);
                 summary.insert("worktreeExists".into(), exists);
@@ -900,6 +904,14 @@ fn finding_counts(rows: &[&ReviewFindingRow]) -> (usize, usize) {
     }
     let blocking = latest.values().filter(|r| r.status == "open" && r.blocking).count();
     (latest.len(), blocking)
+}
+
+/// The attention items without those autopilot is about to deal with itself.
+fn left_to_people(mut items: Vec<Value>, autopilot: Option<&Value>) -> Vec<Value> {
+    if let Some(handles) = autopilot.and_then(|autopilot| autopilot["handles"].as_array()) {
+        items.retain(|item| !handles.contains(&item["nodeKey"]));
+    }
+    items
 }
 
 #[cfg(test)]

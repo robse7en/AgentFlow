@@ -226,6 +226,8 @@ class JiraAutopilotConfig(_Model):
     enabled: bool = False
     # Also give the final approval when nothing serious stands in the way, and open a draft PR.
     draft_pull_requests: bool = Field(False, alias="draftPullRequests")
+    # Post what only a ticket's reporter can answer as a comment on it, and wait for the reply.
+    ask_reporter: bool = Field(False, alias="askReporter")
     statuses: list[str] = Field(default_factory=lambda: ["To Do"])
     issue_types: list[str] = Field(default_factory=lambda: ["Bug"], alias="issueTypes")
     # Tickets with this label are left alone; null or empty = no such label.

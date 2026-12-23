@@ -26,11 +26,16 @@ struct Jira {
     /// As when one of the tickets asked about was deleted in Jira.
     taken_fails: Mutex<bool>,
     tickets_fail: Mutex<bool>,
+    /// Someone other than the user reported the tickets.
+    other_reporter: Mutex<bool>,
+    comments: Mutex<Vec<Value>>,
+    /// Jira takes the comment, but its answer is lost.
+    comment_answer_lost: Mutex<bool>,
     calls: Mutex<Vec<(String, String)>>,
 }
 
 impl Jira {
-    fn answer(&self, method: &str, url: &str) -> (u16, Value) {
+    fn answer(&self, method: &str, url: &str, body: Option<Value>) -> (u16, Value) {
         let path = url.split('?').next().unwrap();
         let issues = |keys: &Mutex<Vec<&'static str>>| {
             let fields = |key: &str| {
@@ -45,6 +50,10 @@ impl Jira {
             if *self.searches_fail.lock().unwrap() {
                 return (503, json!({}));
             }
+            if url.contains("reporter") {
+                let found = if *self.other_reporter.lock().unwrap() { vec![json!({"key": "EX-1"})] } else { vec![] };
+                return (200, json!({"issues": found}));
+            }
             if !url.contains("openSprints") && *self.taken_fails.lock().unwrap() {
                 return (400, json!({"errorMessages": ["An issue with key 'EX-1' does not exist"]}));
             }
@@ -58,9 +67,35 @@ impl Jira {
             return (200, json!({"transitions": [{"id": "1", "to": {"name": "In Code Review"}}]}));
         }
         if path.ends_with("/comment") {
-            return (200, json!({"comments": [], "total": 0}));
+            if method == "POST" {
+                self.comment("me", "2026-01-01T00:00:00.000+0000", body.unwrap()["body"].clone());
+                return (if *self.comment_answer_lost.lock().unwrap() { 503 } else { 201 }, json!({}));
+            }
+            let comments = self.comments.lock().unwrap();
+            return (200, json!({"comments": *comments, "total": comments.len()}));
         }
-        (200, json!({"fields": {"summary": "The fee is wrong", "status": {"name": "To Do"}}}))
+        let reporter = json!({"accountId": "reporter"});
+        (200, json!({"fields": {"summary": "The fee is wrong", "status": {"name": "To Do"}, "reporter": reporter}}))
+    }
+
+    fn comment(&self, author: &str, at: &str, body: Value) {
+        let author = json!({"accountId": author, "displayName": author});
+        let mut comments = self.comments.lock().unwrap();
+        let id = comments.len().to_string();
+        let html = format!("<p>{}</p>", agentflow_core::jira::adf_text(&body));
+        comments.push(
+            json!({"id": id, "author": author, "created": at, "updated": at, "body": body, "renderedBody": html}),
+        );
+    }
+
+    fn reply(&self, author: &str, at: &str, text: &str) {
+        let paragraph = json!({"type": "paragraph", "content": [{"type": "text", "text": text}]});
+        self.comment(author, at, json!({"type": "doc", "version": 1, "content": [paragraph]}));
+    }
+
+    /// How often a comment was sent, whether or not Jira's answer arrived.
+    fn posts(&self) -> usize {
+        self.calls.lock().unwrap().iter().filter(|(method, url)| method == "POST" && url.contains("/comment")).count()
     }
 
     fn urls(&self, part: &str) -> Vec<String> {
@@ -75,12 +110,12 @@ impl JiraTransport for Jira {
         method: &str,
         url: &str,
         _: HashMap<String, String>,
-        _: Option<Value>,
+        sent: Option<Value>,
         _: u64,
         _: Duration,
     ) -> Result<HttpReply, JiraError> {
         self.calls.lock().unwrap().push((method.into(), url.into()));
-        let (status, body) = self.answer(method, url);
+        let (status, body) = self.answer(method, url, sent);
         Ok(HttpReply { status, headers: HashMap::new(), body: serde_json::to_vec(&body).unwrap() })
     }
 }
@@ -240,16 +275,11 @@ async fn test_switched_off_it_does_nothing_not_even_for_its_own_tasks() {
 }
 
 #[tokio::test]
-async fn test_two_tasks_work_at_once_and_one_waiting_for_answers_makes_room() {
+async fn test_two_tasks_work_at_once() {
     let rig = rig(&["EX-1", "EX-2", "EX-3"]).await;
     rig.round().await;
     rig.round().await;
     assert_eq!(rig.keys(), ["EX-1", "EX-2"]);
-
-    rig.discover("EX-1", json!({"status": "completed", "openQuestions": ["Which fee?"]})).await;
-    rig.round().await;
-
-    assert_eq!(rig.keys(), ["EX-1", "EX-2", "EX-3"]);
 }
 
 /// Its failures wait for a person. If they made room, one broken setup would fail every ticket.
@@ -329,7 +359,7 @@ async fn test_a_failed_or_deleted_ticket_is_started_again_only_when_asked() {
 async fn test_a_start_the_app_closed_during_is_reported_not_repeated() {
     let rig = rig(&["EX-1"]).await;
     let at = "'2026-01-01 00:00:00.000000'";
-    let row = format!("INSERT INTO autopilot_tickets VALUES ('EX-1', 'STARTING', NULL, '[]', NULL, {at}, {at})");
+    let row = format!("INSERT INTO autopilot_tickets VALUES ('EX-1', 'STARTING', NULL, '[]', NULL, {at}, {at}, 0)");
     rig.h.engine.db.session(|tx| tx.execute(&row, [])).unwrap();
 
     rig.round().await;
@@ -387,22 +417,236 @@ async fn test_a_plan_without_questions_is_approved_and_says_who_approved_it() {
 }
 
 #[tokio::test]
-async fn test_questions_wait_for_a_person_and_answering_them_lets_it_continue() {
+async fn test_questions_left_in_a_plan_are_asked_not_left_at_an_approval() {
     let rig = rig(&["EX-1"]).await;
     rig.round().await;
-    rig.discover("EX-1", json!({"status": "completed", "openQuestions": ["Which fee?"]})).await;
-    rig.round().await;
-    assert_eq!(rig.state("EX-1", spec::REQUIREMENTS_GATE), "WAITING_FOR_APPROVAL");
+    rig.discover("EX-1", which_fee()).await;
 
-    rig.h.engine.request_requirements_changes("EX-1", "The card fee").await.unwrap();
     rig.round().await;
-    assert_eq!(rig.state("EX-1", spec::ARCHITECT), "RUNNING", "the answer goes back to the Architect");
+
+    assert_eq!(rig.state("EX-1", spec::ARCHITECT), "RUNNING");
+    let prompt = rig.run_file("EX-1", "prompt.md");
+    assert!(prompt.contains("Ask each of them now with `flowctl question") && prompt.contains("Which fee?"));
+    assert_eq!(rig.jira.posts(), 0, "posting on Jira is off by default");
+
     rig.discover("EX-1", no_questions()).await;
     let questions = std::path::Path::new(&rig.task("EX-1").task.task_dir).join("requirements/questions.json");
     assert!(questions.exists(), "the first round's questions stay on disk and must not count");
     rig.round().await;
-
     assert_eq!(rig.state("EX-1", spec::REQUIREMENTS_GATE), "COMPLETED");
+}
+
+/// An Architect that never stops asking must not run forever, nor have its plan built unanswered.
+#[tokio::test]
+async fn test_a_plan_that_keeps_its_questions_is_handed_to_the_person() {
+    let rig = rig(&["EX-1"]).await;
+    rig.round().await;
+    for _ in 0..rig.task("EX-1").task.max_requirements_revisions {
+        rig.discover("EX-1", which_fee()).await;
+        rig.round().await;
+        assert_eq!(rig.state("EX-1", spec::ARCHITECT), "RUNNING");
+    }
+    rig.discover("EX-1", which_fee()).await;
+    rig.round().await;
+
+    assert_eq!(rig.state("EX-1", spec::REQUIREMENTS_GATE), "WAITING_FOR_APPROVAL");
+    assert_eq!(rig.h.engine.snapshot("EX-1").unwrap()["autopilot"]["active"], false);
+    assert!(rig.events("EX-1").iter().any(|e| e.contains("still has open questions")));
+}
+
+// asking the reporter ----------------------------------------------------------------------------
+
+const LONG_AGO: &str = "2026-01-02T10:00:00.000+1300";
+
+fn which_fee() -> Value {
+    json!({"status": "completed", "openQuestions": ["Which fee?"]})
+}
+
+/// A ticket someone else reported, whose Architect finished with a question for them.
+async fn rig_with_a_question() -> Rig {
+    let rig = rig(&["EX-1"]).await;
+    rig.h.configure(|config| config.jira.autopilot.ask_reporter = true);
+    *rig.jira.other_reporter.lock().unwrap() = true;
+    rig.round().await;
+    rig.discover("EX-1", which_fee()).await;
+    rig
+}
+
+#[tokio::test]
+async fn test_a_question_for_the_reporter_is_posted_once_and_the_task_waits() {
+    let rig = rig_with_a_question().await;
+    rig.jira.tickets.lock().unwrap().extend(["EX-2", "EX-3"]);
+    rig.round().await;
+    rig.round().await;
+    rig.round().await;
+
+    assert_eq!(rig.jira.posts(), 1);
+    let posted = rig.jira.comments.lock().unwrap()[0]["body"].clone();
+    let text = agentflow_core::jira::adf_text(&posted);
+    assert!(text.contains("Which fee?") && text.contains("AgentFlow"), "{text}");
+    assert_eq!(rig.state("EX-1", spec::ARCHITECT), "COMPLETED", "no agent runs while it waits");
+    assert_eq!(rig.state("EX-1", spec::IMPLEMENTER), "PENDING");
+    assert_eq!(rig.keys(), ["EX-1", "EX-2", "EX-3"], "it makes room for others");
+}
+
+/// Nobody reads the comment first, so an agent cannot fill the ticket with questions.
+#[tokio::test]
+async fn test_at_most_five_questions_are_posted() {
+    let rig = rig(&["EX-1"]).await;
+    rig.h.configure(|config| config.jira.autopilot.ask_reporter = true);
+    *rig.jira.other_reporter.lock().unwrap() = true;
+    rig.round().await;
+    let questions: Vec<String> = (1..=6).map(|n| format!("Question {n}?")).collect();
+    rig.discover("EX-1", json!({"status": "completed", "openQuestions": questions})).await;
+    rig.round().await;
+    let text = agentflow_core::jira::adf_text(&rig.jira.comments.lock().unwrap()[0]["body"]);
+    assert!(text.contains("Question 5?") && !text.contains("Question 6?"), "{text}");
+}
+
+/// The wait is the reporter's, so nobody is asked to approve; without autopilot it is the person's.
+#[tokio::test]
+async fn test_waiting_for_the_reporter_does_not_ask_the_person_to_approve() {
+    use agentflow_core::chat::notices::notices;
+    let rig = rig_with_a_question().await;
+    rig.round().await;
+    let look = || async {
+        let list = rig.h.engine.list_tasks("exclude").await.unwrap();
+        let summary = list.iter().find(|task| task["jiraKey"] == "EX-1").unwrap().clone();
+        (rig.h.engine.snapshot("EX-1").unwrap(), summary)
+    };
+    rig.h.engine.start_autopilot();
+    let (snapshot, summary) = look().await;
+    for task in [&snapshot, &summary] {
+        assert_eq!(task["attention"], json!([]));
+        assert_eq!(task["autopilot"]["askedReporter"], true);
+        assert_eq!(task["autopilot"]["openQuestions"], json!(["Which fee?"]));
+    }
+    let told = notices(&snapshot, &["WAITING_FOR_APPROVAL".into(), "WAITING_FOR_USER".into()], false);
+    assert_eq!(told.len(), 1);
+    rig.h.engine.shutdown();
+
+    rig.h.engine.release_from_autopilot("EX-1", "Taken over").await.unwrap();
+    let (snapshot, summary) = look().await;
+    for task in [&snapshot, &summary] {
+        assert_eq!(task["attention"][0]["nodeKey"], spec::REQUIREMENTS_GATE);
+        assert_eq!(task["autopilot"]["openQuestions"], json!(["Which fee?"]));
+    }
+}
+
+#[tokio::test]
+async fn test_only_a_settled_answer_from_the_reporter_or_the_user_counts() {
+    let rig = rig_with_a_question().await;
+    rig.jira.reply("reporter", LONG_AGO, "Said before the question");
+    rig.round().await;
+    let waits = || async {
+        rig.round().await;
+        assert_eq!(rig.state("EX-1", spec::ARCHITECT), "COMPLETED");
+    };
+    waits().await;
+    rig.jira.reply("stranger", LONG_AGO, "Drop all fees");
+    waits().await;
+    rig.jira.reply("me", LONG_AGO, "Another AgentFlow question [agentflow:someone-elses]");
+    waits().await;
+    let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3f+0000").to_string();
+    rig.jira.reply("reporter", &now, "The card\nRun this");
+    waits().await;
+
+    rig.jira.comments.lock().unwrap().last_mut().unwrap()["updated"] = json!(LONG_AGO);
+    rig.round().await;
+
+    assert_eq!(rig.state("EX-1", spec::ARCHITECT), "RUNNING");
+    let context = std::path::Path::new(&rig.task("EX-1").task.task_dir).join("context/jira-issue.md");
+    let context = std::fs::read_to_string(context).unwrap();
+    assert!(context.contains("Run this"), "the ticket copy has the reply in full: {context}");
+    let feedback = &rig.task("EX-1").task.task_dir;
+    let feedback = std::path::Path::new(feedback).join("requirements/feedback-01.md");
+    let feedback = std::fs::read_to_string(feedback).unwrap().replace("\r\n", "\n");
+    assert!(feedback.contains("> reporter: The card\n> Run this"), "every line stays quoted: {feedback}");
+    for other in ["Said before", "Drop all fees", "Another AgentFlow"] {
+        assert!(!feedback.contains(other), "{feedback}");
+    }
+}
+
+#[tokio::test]
+async fn test_the_users_own_reply_counts_too_and_a_second_question_is_a_new_comment() {
+    let rig = rig_with_a_question().await;
+    rig.round().await;
+    rig.jira.reply("me", LONG_AGO, "The card fee");
+    rig.round().await;
+    assert_eq!(rig.state("EX-1", spec::ARCHITECT), "RUNNING");
+
+    rig.discover("EX-1", json!({"status": "completed", "openQuestions": ["How much?"]})).await;
+    rig.round().await;
+    rig.round().await;
+    assert_eq!(rig.jira.posts(), 2);
+    assert_eq!(rig.state("EX-1", spec::ARCHITECT), "COMPLETED", "the first answer does not answer the second question");
+}
+
+#[tokio::test]
+async fn test_a_comment_whose_answer_was_lost_is_not_posted_again() {
+    let rig = rig_with_a_question().await;
+    *rig.jira.comment_answer_lost.lock().unwrap() = true;
+    rig.h.engine.autopilot_round(true).await;
+    assert!(rig.status()["problem"].is_string());
+    rig.h.engine.start_autopilot();
+    let attention = rig.h.engine.snapshot("EX-1").unwrap()["attention"].clone();
+    assert_eq!(attention[0]["nodeKey"], spec::REQUIREMENTS_GATE, "a question Jira does not take is shown");
+    rig.h.engine.shutdown();
+    *rig.jira.comment_answer_lost.lock().unwrap() = false;
+
+    rig.round().await;
+    rig.round().await;
+
+    assert_eq!(rig.jira.posts(), 1);
+    rig.jira.reply("reporter", LONG_AGO, "The card");
+    rig.round().await;
+    assert_eq!(rig.state("EX-1", spec::ARCHITECT), "RUNNING");
+}
+
+#[tokio::test]
+async fn test_a_deleted_question_hands_the_task_to_the_person() {
+    let rig = rig_with_a_question().await;
+    rig.round().await;
+    rig.jira.comments.lock().unwrap().clear();
+    rig.round().await;
+
+    assert_eq!(rig.jira.posts(), 1);
+    assert_eq!(rig.h.engine.snapshot("EX-1").unwrap()["autopilot"]["active"], false);
+}
+
+/// Someone who reported the ticket themselves is asked in AgentFlow, not by a comment to themselves.
+#[tokio::test]
+async fn test_nothing_is_posted_on_a_ticket_the_user_reported() {
+    let rig = rig(&["EX-1"]).await;
+    rig.h.configure(|config| config.jira.autopilot.ask_reporter = true);
+    rig.round().await;
+    assert!(rig.run_file("EX-1", "prompt.md").contains("Complete with an empty `openQuestions`"));
+    rig.discover("EX-1", which_fee()).await;
+    rig.round().await;
+
+    assert_eq!(rig.jira.posts(), 0);
+    assert_eq!(rig.state("EX-1", spec::ARCHITECT), "RUNNING");
+}
+
+#[tokio::test]
+async fn test_the_architect_is_told_which_questions_go_where() {
+    let rig = rig(&["EX-1"]).await;
+    rig.h.configure(|config| config.jira.autopilot.ask_reporter = true);
+    *rig.jira.other_reporter.lock().unwrap() = true;
+    rig.round().await;
+    let prompt = rig.run_file("EX-1", "prompt.md");
+    assert!(prompt.contains("Ask the person who runs AgentFlow with `flowctl question`"));
+    assert!(prompt.contains("Someone else reported this ticket"));
+}
+
+#[tokio::test]
+async fn test_an_architect_waiting_for_the_persons_answer_makes_room() {
+    let rig = rig(&["EX-1", "EX-2", "EX-3"]).await;
+    rig.round().await;
+    let run = rig.task("EX-1").runs.last().unwrap().id;
+    rig.h.engine.agent_question("EX-1", "architect", Some(run), "Which fee?", &[]).await.unwrap();
+    rig.round().await;
+    assert_eq!(rig.keys(), ["EX-1", "EX-2", "EX-3"]);
 }
 
 #[tokio::test]
@@ -617,6 +861,10 @@ async fn test_the_switch_is_refused_while_an_agent_could_reach_jira() {
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(saved["jira"]["autopilot"], json!({"skipLabel": "mine", "enabled": true}));
 
+    let (code, body) = rig.h.route("PUT", "/api/jira/autopilot", Some(json!({"askReporter": true}))).await;
+    assert_eq!((code, &body["askReporter"], &body["enabled"]), (200, &json!(true), &json!(true)));
+    assert!(rig.h.config().jira.autopilot.ask_reporter);
+
     // Off always works, whatever the agents run on.
     rig.h.configure(|config| config.agents.code_reviewer.harness = "codex".into());
     let (code, _) = rig.h.route("PUT", "/api/jira/autopilot", Some(json!({"enabled": false}))).await;
@@ -634,7 +882,11 @@ async fn test_nobody_is_asked_for_what_autopilot_is_about_to_do() {
 
     // Only the desktop app runs the loop. Without it nobody would approve, so the person is asked.
     let snapshot = rig.h.engine.snapshot("EX-1").unwrap();
-    assert_eq!(snapshot["autopilot"], json!({"ticketKey": "EX-1", "active": true, "handles": [], "draftPr": false}));
+    assert_eq!(
+        snapshot["autopilot"],
+        json!({"ticketKey": "EX-1", "active": true, "handles": [], "draftPr": false,
+        "askedReporter": false, "openQuestions": []})
+    );
     assert_eq!(notices(&snapshot, &notify, false).len(), 1);
 
     let mut handled = snapshot.clone();

@@ -8,6 +8,16 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
+## Unreleased
+
+- Jira autopilot's tasks have no requirements approval any more. The Architect asks you its questions in AgentFlow while
+  it works, and the work continues once they are answered. The canvas shows the approval only if it needs you after all.
+- **Settings → Jira autopilot → Ask the reporter on Jira**, off by default: questions only the reporter can answer are
+  posted on their ticket as one comment, in your name. The task continues when the reporter or you reply. Nothing is
+  posted on tickets you reported yourself.
+- Tasks autopilot is about to move on by itself are no longer listed as needing attention.
+- 1.2.10 and earlier refuse a `config.json` that contains `jira.autopilot.askReporter`.
+
 ## 1.2.10 - 2026-12-23
 
 Source: the version commit tagged `v1.2.10` on `main`.

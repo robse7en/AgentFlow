@@ -80,6 +80,7 @@ impl Database {
         self.session(upgrade_review_findings_end_line)?;
         self.session(upgrade_review_findings_evidence)?;
         self.session(upgrade_autopilot_tasks_pr)?;
+        self.session(upgrade_autopilot_questions)?;
         Ok(())
     }
 
@@ -171,6 +172,12 @@ fn upgrade_autopilot_tasks_pr(tx: &Transaction) -> Result<()> {
             "UPDATE autopilot_tasks SET pr_ready_at = (SELECT pr_created_at FROM tasks WHERE id = task_id)",
         )?;
     }
+    Ok(())
+}
+
+fn upgrade_autopilot_questions(tx: &Transaction) -> Result<()> {
+    add_missing(tx, "autopilot_tickets", &[("other_reporter", "BOOLEAN NOT NULL DEFAULT 0")])?;
+    add_missing(tx, "autopilot_tasks", &[("reporter_question", "JSON")])?;
     Ok(())
 }
 

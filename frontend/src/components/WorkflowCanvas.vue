@@ -15,6 +15,7 @@ import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import type { NodeState, TaskSnapshot } from '@/api/types'
 import { EDGE_LABELS, NODE_POSITIONS } from '@/workflow/layout'
+import { shownTask } from '@/workflow/graph'
 import { BATON_S, edgeFlows, edgeId, isLoopEdge, newBatons, type Baton, type BatonTask } from '@/workflow/batons'
 import WorkflowNode from './WorkflowNode.vue'
 import FlowEdge from './FlowEdge.vue'
@@ -25,6 +26,7 @@ import LoopbackEdge from './LoopbackEdge.vue'
 // `focusKey` is a deep-linked node (`?node=`), framed on arrival instead of the live node(s).
 const props = defineProps<{ task: TaskSnapshot; selected: string | null; locked?: boolean; focusKey?: string | null }>()
 const emit = defineEmits<{ (e: 'select', key: string | null): void }>()
+const shown = computed(() => shownTask(props.task))
 
 // Custom layouts persist across tasks/sessions since every task renders the same fixed
 // workflow graph — one saved arrangement applies everywhere, not per-task.
@@ -61,7 +63,7 @@ const resetLayout = (): void => {
 }
 
 const nodes = computed<Node[]>(() =>
-  props.task.nodes.filter((node) => !node.worker).map((node) => ({
+  shown.value.nodes.filter((node) => !node.worker).map((node) => ({
     id: node.key,
     type: 'agentflow',
     position: positionOverrides.value[node.key] ?? NODE_POSITIONS[node.key] ?? { x: 0, y: 0 },
@@ -73,7 +75,7 @@ const nodes = computed<Node[]>(() =>
   })),
 )
 
-const stateOf = (key: string) => props.task.nodes.find((n) => n.key === key)?.displayState
+const stateOf = (key: string) => shown.value.nodes.find((n) => n.key === key)?.displayState
 
 // Batons: when a node goes live because the stage before it finished, a baton runs along that edge carrying
 // what is handed over (workflow/batons.ts decides when; EdgeBaton.vue draws it). They are kept here, keyed by
@@ -95,9 +97,9 @@ const batonSignature = (task: TaskSnapshot) =>
   `${task.jiraKey}|${task.nodes.map((node) => `${node.key}:${node.displayState}:${node.checkpointSha ?? ''}:${node.blockingCount}`).join(',')}`
 
 watch(
-  () => batonSignature(props.task),
+  () => batonSignature(shown.value),
   () => {
-    const next = batonView(props.task)
+    const next = batonView(shown.value)
     if (seen && seen.jiraKey !== next.jiraKey) batons.value = {}
     const fired = newBatons(seen, next, Date.now())
     seen = next
@@ -118,7 +120,7 @@ watch(
 onUnmounted(() => batonTimers.forEach(clearTimeout))
 
 const edges = computed<Edge[]>(() =>
-  props.task.edges.map(({ source, target }) => {
+  shown.value.edges.map(({ source, target }) => {
     const id = edgeId({ source, target })
     const active = stateOf(source) === 'COMPLETED' && stateOf(target) !== 'PENDING'
     // Only the edge actually feeding the live node animates — a convergent edge whose own
@@ -127,7 +129,7 @@ const edges = computed<Edge[]>(() =>
     // "Live" covers every state where the target node is the one currently demanding attention:
     // READY (needs a click to start), RUNNING, or WAITING_FOR_USER/APPROVAL. (The forward edge
     // into the Implementer only ever drives its first run; see isStaleFirstPass in batons.ts.)
-    const running = edgeFlows(props.task, { source, target })
+    const running = edgeFlows(shown.value, { source, target })
     const baton = batons.value[id] ?? null
     return {
       id,
@@ -200,7 +202,7 @@ const FOCUS_TIERS: NodeState[][] = [
 ]
 
 const liveKeys = computed<string[]>(() => {
-  const graphNodes = props.task.nodes.filter((node) => !node.worker)
+  const graphNodes = shown.value.nodes.filter((node) => !node.worker)
   for (const tier of FOCUS_TIERS) {
     const keys = graphNodes.filter((node) => tier.includes(node.displayState)).map((node) => node.key)
     if (keys.length) return keys
@@ -221,7 +223,7 @@ watch(
 )
 watch(
   () => props.focusKey,
-  (key) => (pinnedLink.value = key && props.task.nodes.some((node) => node.key === key && !node.worker) ? key : null),
+  (key) => (pinnedLink.value = key && shown.value.nodes.some((node) => node.key === key && !node.worker) ? key : null),
   { immediate: true },
 )
 const focusKeys = computed<string[]>(() => (pinnedLink.value ? [pinnedLink.value] : liveKeys.value))
@@ -356,7 +358,7 @@ const onKeydown = (event: KeyboardEvent): void => {
   if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLElement
     && event.target.classList.contains('vue-flow__node') && event.target.dataset.id) {
     const id = event.target.dataset.id
-    if (props.task.nodes.some((node) => node.key === id && node.kind === 'agent' && !node.worker)) {
+    if (shown.value.nodes.some((node) => node.key === id && node.kind === 'agent' && !node.worker)) {
       event.preventDefault()
       emit('select', id)
     }

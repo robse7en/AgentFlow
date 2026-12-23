@@ -59,7 +59,7 @@ CONFIG_CASES: list[tuple[str, object]] = [
                         "commands": [["npm", "ci"], ["dotnet", "restore"]], "timeoutSeconds": 600},
         "~/other": {}}}}),
     ("automatic-retries", {"workflow": {"maxAutomaticRetries": 3}}),
-    ("jira-autopilot", {"jira": {"autopilot": {"draftPullRequests": True,
+    ("jira-autopilot", {"jira": {"autopilot": {"draftPullRequests": True, "askReporter": True,
         "statuses": ["To Do", "Ready"], "issueTypes": ["Bug", "Task"], "skipLabel": None,
         "rules": [{"epic": "Billing", "projects": ["billing", "shared-api"], "baseBranch": "release/next"},
                   {"epic": "Accounts", "projects": ["accounts"]}]}}}),
@@ -175,6 +175,9 @@ CREATE TABLE autopilot_tasks (uid VARCHAR(36) NOT NULL PRIMARY KEY, task_id INTE
   ticket_key VARCHAR(64) NOT NULL, released_at DATETIME,
   FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE);
 CREATE INDEX ix_autopilot_tasks_ticket_key ON autopilot_tasks (ticket_key);
+CREATE TABLE autopilot_tickets (ticket_key VARCHAR(64) NOT NULL PRIMARY KEY, state VARCHAR(16) NOT NULL, problem TEXT,
+  targets JSON NOT NULL, linked JSON, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
+INSERT INTO autopilot_tickets VALUES ('OLD-1', 'STARTED', NULL, '[]', 'null', '2025-01-01 00:00:00.000000', '2025-01-01 00:00:00.000000');
 INSERT INTO tasks VALUES (1, 'OLD-1', '/r', '/r', NULL, 'main', 'agent/OLD-1', '/w', 'agentflow-OLD-1', '/t', NULL,
   'ACTIVE', NULL, 1, 5, NULL, '{}', '2025-01-01 00:00:00.000000', '2025-01-01 00:00:00.000000');
 INSERT INTO agent_questions VALUES (1, 1, NULL, 'architect', 'Old question?', 0, '2025-01-01 00:00:00.000000', NULL);
@@ -221,7 +224,8 @@ def record_db(populated: Path | None) -> None:
             target = sqlite3.connect(copy)
             dump = "\n".join(target.iterdump()) + "\n"
             target.close()
-        (out / "populated.sql").write_text(dump, encoding="utf-8")
+        # The run's paths hold the name of whoever records; the repository is public.
+        (out / "populated.sql").write_text(dump.replace(Path.home().name, "dev"), encoding="utf-8")
 
 
 def add_autopilot_rows(session, task_id: int) -> None:

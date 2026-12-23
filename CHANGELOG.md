@@ -8,7 +8,9 @@ tested. The frontend and Python package versions are independent of desktop vers
 Each version has a local annotated `v<version>` Git tag at the source checkpoint
 shown below. Tags must be pushed separately to share them with other checkouts.
 
-## Unreleased
+## 1.2.11 - 2026-12-23
+
+Source: the version commit tagged `v1.2.11` on `main`.
 
 - Jira autopilot's tasks have no requirements approval any more. The Architect asks you its questions in AgentFlow while
   it works, and the work continues once they are answered. The canvas shows the approval only if it needs you after all.
